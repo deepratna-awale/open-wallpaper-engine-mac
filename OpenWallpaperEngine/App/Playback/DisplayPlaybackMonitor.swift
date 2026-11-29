@@ -20,8 +20,8 @@ import IOKit.ps
 /// While "Applications Cover the Display" is on (`PlaybackRules.watchesCoverage`) it also follows
 /// which displays windows cover (`DesktopWindowLayout.coveredDisplays`) and polls for it, since
 /// moving a window posts no event. With "Check for see-through windows" on, a covered display
-/// stays uncovered where the covering windows' snapshots (`DisplayPlaybackSources.windowOpacity`)
-/// show the wallpaper through them.
+/// stays uncovered where the window server reports the desktop showing through the windows over
+/// it (`DisplayPlaybackSources.seeThroughProbes`).
 ///
 /// Besides each display's playback, the answer names what the first matching rule with a load
 /// action loads (`onLoad`, `ApplicationRuleLoader`).
@@ -246,21 +246,25 @@ final class DisplayPlaybackMonitor {
             sessionInactive: inputs.sessionInactive)
         return Outcome(states: rules.playback(displays: inputs.displays.map(\.id), conditions: conditions, system: system),
                        load: rules.load(conditions: conditions, system: system),
-                       covered: rules.watchesCoverage ? coveredDisplays(windows, inputs, sources: sources) : [])
+                       covered: coveredDisplays(windows, inputs, sources: sources))
     }
 
-    /// The displays `windows` cover. With "Check for see-through windows" on, the windows over a
-    /// covered display are looked at for where they let the wallpaper show through; until their
-    /// snapshots are in, they count as opaque. Runs on the scan queue.
+    /// The displays `windows` cover, when the rules watch that. With "Check for see-through
+    /// windows" on, a covered display gets see-through probes, and stays uncovered once they show
+    /// the desktop through the windows over it; probes not needed any more are removed. Runs on
+    /// the scan queue.
     nonisolated private static func coveredDisplays(_ windows: [DesktopWindow], _ inputs: Inputs,
                                                     sources: DisplayPlaybackSources) -> Set<String> {
-        let covered = DesktopWindowLayout.coveredDisplays(windows: windows, displays: inputs.displays)
-        guard inputs.rules.seesThroughWindows, !covered.isEmpty else { return covered }
-        let displays = inputs.displays.filter { covered.contains($0.id) }
-        // This app's windows (the library) are its own to know: they count as opaque.
-        let candidates = DesktopWindowLayout.coveringWindows(windows, on: displays).filter { $0.ownerPID != sources.ownPID }
-        let opacity = sources.windowOpacity(candidates)
-        return DesktopWindowLayout.coveredDisplays(windows: windows, displays: displays, opacity: opacity)
+        let rules = inputs.rules
+        let covered = rules.watchesCoverage
+            ? DesktopWindowLayout.coveredDisplays(windows: windows, displays: inputs.displays) : []
+        let probed = rules.seesThroughWindows ? inputs.displays.filter { covered.contains($0.id) } : []
+        let probes = sources.seeThroughProbes(probed)
+        guard !probed.isEmpty else { return covered }
+        let showing = probed.filter { display in
+            probes[display.id].map { DesktopWindowLayout.showsThrough($0, windows: windows, display: display) } ?? false
+        }
+        return covered.subtracting(showing.map(\.id))
     }
 
     /// One poll on the scan queue: hops to the main thread only when the answer changed.

@@ -160,48 +160,59 @@ final class DesktopWindowLayoutTests: XCTestCase {
 
     // MARK: See-through windows
 
-    /// A grid that is opaque everywhere, or nowhere.
-    private func mask(opaque: Bool) -> WindowOpacityMask {
-        WindowOpacityMask(columns: 4, rows: 3, opaque: Array(repeating: opaque, count: 12))
+    /// The probes of `display`, those inside `seeThrough` showing the desktop.
+    private func probes(of display: DesktopDisplay, showingIn seeThrough: [CGRect]) -> [DesktopProbe] {
+        DesktopWindowLayout.probePoints(of: display).map { point in
+            DesktopProbe(point: point, visible: seeThrough.contains { $0.contains(point) })
+        }
     }
 
-    /// A see-through window over a covered display lets the wallpaper show; opaque grids, or
-    /// grids not yet known, leave it covered.
-    func testSeeThroughWindowsUncoverADisplay() {
+    /// A grid along the longer side of the visible area.
+    func testProbesSpanTheVisibleArea() {
+        let points = DesktopWindowLayout.probePoints(of: left)
+        XCTAssertFalse(points.isEmpty)
+        XCTAssertTrue(points.allSatisfy { left.visibleFrame.contains($0) })
+        XCTAssertEqual(Set(points.map(\.x)).count, DesktopWindowLayout.probeSamples, "the longer side")
+    }
+
+    /// Tiled windows, one of them see-through: the desktop shows through it. Probes that only
+    /// show in the gap between the windows don't count.
+    func testASeeThroughWindowLetsTheDesktopShow() {
         let leftHalf = DesktopWindow(ownerPID: app, bounds: CGRect(x: 6, y: 31, width: 948, height: 973), id: 11)
         let rightHalf = DesktopWindow(ownerPID: other, bounds: CGRect(x: 966, y: 31, width: 948, height: 973), id: 12)
         let windows = [leftHalf, rightHalf]
-        XCTAssertEqual(DesktopWindowLayout.coveredDisplays(windows: windows, displays: displays, opacity: [:]), ["1"])
-        XCTAssertEqual(DesktopWindowLayout.coveredDisplays(
-            windows: windows, displays: displays, opacity: [11: mask(opaque: true), 12: mask(opaque: true)]), ["1"])
-        XCTAssertEqual(DesktopWindowLayout.coveredDisplays(
-            windows: windows, displays: displays, opacity: [12: mask(opaque: false)]), [])
+        XCTAssertEqual(DesktopWindowLayout.coveredDisplays(windows: windows, displays: displays), ["1"])
+        XCTAssertTrue(DesktopWindowLayout.showsThrough(probes(of: left, showingIn: [rightHalf.bounds]),
+                                                       windows: windows, display: left))
+        XCTAssertFalse(DesktopWindowLayout.showsThrough(probes(of: left, showingIn: []), windows: windows, display: left))
+        let gap = CGRect(x: 954, y: 0, width: 12, height: 2000)
+        XCTAssertFalse(DesktopWindowLayout.showsThrough(probes(of: left, showingIn: [gap]), windows: windows, display: left),
+                       "a gap between tiled windows isn't see-through")
     }
 
-    /// Where an opaque window lies under a see-through one, the wallpaper is still hidden: the
-    /// order of the windows doesn't matter.
-    func testASeeThroughWindowOverAnOpaqueOneStillCovers() {
-        let whole = DesktopWindow(ownerPID: app, bounds: left.visibleFrame, id: 21)
-        let glass = DesktopWindow(ownerPID: other, bounds: left.visibleFrame, id: 22)
-        let opacity: [CGWindowID: WindowOpacityMask] = [21: mask(opaque: true), 22: mask(opaque: false)]
-        XCTAssertEqual(DesktopWindowLayout.coveredDisplays(windows: [glass, whole], displays: displays, opacity: opacity), ["1"])
-        XCTAssertEqual(DesktopWindowLayout.coveredDisplays(windows: [whole, glass], displays: displays, opacity: opacity), ["1"])
+    /// Probes at the very edge of a window (a rounded corner, its shadow) don't count: here the
+    /// first and last columns of probes lie within a few points of the window's sides.
+    func testProbesAtAWindowsEdgeDontCount() throws {
+        let all = probes(of: left, showingIn: [])
+        let xs = all.map(\.point.x)
+        let (first, last) = (try XCTUnwrap(xs.min()), try XCTUnwrap(xs.max()))
+        let window = DesktopWindow(ownerPID: app, bounds: CGRect(x: first - 6, y: left.visibleFrame.minY,
+                                                                 width: last - first + 12, height: left.visibleFrame.height), id: 21)
+        let edgesShowing = all.map { DesktopProbe(point: $0.point, visible: $0.point.x == first || $0.point.x == last) }
+        XCTAssertFalse(DesktopWindowLayout.showsThrough(edgesShowing, windows: [window], display: left))
     }
 
-    /// A window opaque but for a strip (a see-through sidebar) uncovers the display once the strip
-    /// is more than the sliver `coveredShare` allows.
-    func testAPartlySeeThroughWindowUncoversByItsShare() {
+    /// A strip showing the desktop (a see-through sidebar) counts once it is more than the sliver
+    /// `coveredShare` allows; a single probe doesn't.
+    func testAPartlySeeThroughWindowShowsByItsShare() {
         let window = DesktopWindow(ownerPID: app, bounds: left.visibleFrame, id: 31)
-        // 10 columns, the first see-through: a tenth of the display shows the wallpaper.
-        let sidebar = WindowOpacityMask(columns: 10, rows: 1, opaque: (0..<10).map { $0 != 0 })
-        XCTAssertEqual(DesktopWindowLayout.coveredDisplays(windows: [window], displays: displays, opacity: [31: sidebar]), [])
-    }
-
-    func testCoveringWindowsAreTheCountedOnesOverTheDisplay() {
-        let onLeft = DesktopWindow(ownerPID: app, bounds: CGRect(x: 100, y: 100, width: 800, height: 600), id: 1)
-        let onRight = DesktopWindow(ownerPID: app, bounds: CGRect(x: 2000, y: 100, width: 800, height: 600), id: 2)
-        let overlay = DesktopWindow(ownerPID: app, bounds: left.frame, layer: 25, id: 3)
-        XCTAssertEqual(DesktopWindowLayout.coveringWindows([onLeft, onRight, overlay], on: [left]).map(\.id), [1])
+        let frame = left.visibleFrame
+        let sidebar = CGRect(x: frame.minX, y: frame.minY, width: frame.width / 10, height: frame.height)
+        XCTAssertTrue(DesktopWindowLayout.showsThrough(probes(of: left, showingIn: [sidebar]), windows: [window], display: left))
+        let one = probes(of: left, showingIn: []).enumerated().map { index, probe in
+            DesktopProbe(point: probe.point, visible: index == 200)
+        }
+        XCTAssertFalse(DesktopWindowLayout.showsThrough(one, windows: [window], display: left))
     }
 
     func testUnionAreaCountsOverlapsOnce() {
