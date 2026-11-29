@@ -1,3 +1,4 @@
+import AppKit
 import Combine
 import XCTest
 @testable import OpenWallpaperEngine
@@ -13,9 +14,9 @@ final class DisplayPlaybackMonitorTests: XCTestCase {
         var battery = false
         var windowReads = 0
         var evaluations = 0
-        /// What the see-through check reports, and the windows it was asked about.
-        var opacity: [CGWindowID: WindowOpacityMask] = [:]
-        var opacityQueries: [[CGWindowID]] = []
+        /// What the see-through probes report, and the displays they were asked about.
+        var probes: [String: [DesktopProbe]] = [:]
+        var probeQueries: [[String]] = []
         let displays = [
             DesktopDisplay(id: "1", frame: CGRect(x: 0, y: 0, width: 1920, height: 1080),
                            visibleFrame: CGRect(x: 0, y: 25, width: 1920, height: 1055)),
@@ -44,9 +45,9 @@ final class DisplayPlaybackMonitorTests: XCTestCase {
             ownPID: 1,
             otherApplicationPlayingAudio: { _ in desktop.audio },
             onBattery: { desktop.battery },
-            windowOpacity: { windows in
-                desktop.opacityQueries.append(windows.map(\.id))
-                return desktop.opacity
+            seeThroughProbes: { displays in
+                desktop.probeQueries.append(displays.map(\.id))
+                return desktop.probes
             })
     }
 
@@ -297,24 +298,48 @@ final class DisplayPlaybackMonitorTests: XCTestCase {
         XCTAssertFalse(monitor.isPolling)
     }
 
-    /// With "Check for see-through windows" on, only a covered display's windows are looked at,
-    /// this app's own left out, and a see-through one uncovers the display.
+    /// With "Check for see-through windows" on, only covered displays get probes, and a display
+    /// whose probes show the desktop through its windows stays uncovered. Turning it off removes
+    /// the probes.
     func testSeeThroughWindowsKeepADisplayUncovered() {
         var covered: [Set<String>] = []
         monitor = DisplayPlaybackMonitor(sources: makeSources(), scanQueue: nil,
                                          onCoverage: { covered.append($0) }, apply: { [weak self] in self?.applied.append($0) })
-        desktop.windows = [DesktopWindow(ownerPID: 100, bounds: CGRect(x: 1920, y: 25, width: 960, height: 1055), id: 5),
-                           DesktopWindow(ownerPID: 200, bounds: CGRect(x: 2880, y: 25, width: 960, height: 1055), id: 6),
-                           DesktopWindow(ownerPID: 1, bounds: CGRect(x: 1920, y: 25, width: 400, height: 400), id: 7),
+        let right = desktop.displays[1]
+        desktop.windows = [DesktopWindow(ownerPID: 100, bounds: right.visibleFrame, id: 5),
                            DesktopWindow(ownerPID: 300, bounds: CGRect(x: 100, y: 100, width: 400, height: 300), id: 8)]
         monitor.setRules(PlaybackRules(covered: .pause, seesThroughWindows: true))
-        XCTAssertEqual(covered, [["2"]], "until the snapshots are in, the windows count as opaque")
-        XCTAssertEqual(desktop.opacityQueries.last, [5, 6])
-        desktop.opacity = [6: WindowOpacityMask(columns: 1, rows: 1, opaque: [false])]
+        XCTAssertEqual(covered, [["2"]], "until the probes are placed, the display is covered")
+        XCTAssertEqual(desktop.probeQueries.last, ["2"])
+        desktop.probes = ["2": DesktopWindowLayout.probePoints(of: right).map { DesktopProbe(point: $0, visible: false) }]
+        monitor.evaluate()
+        XCTAssertEqual(covered, [["2"]], "probes hidden under an opaque window")
+        desktop.probes = ["2": DesktopWindowLayout.probePoints(of: right).map { DesktopProbe(point: $0, visible: true) }]
         monitor.evaluate()
         XCTAssertEqual(covered, [["2"], []])
         monitor.setRules(PlaybackRules(covered: .pause, seesThroughWindows: false))
         XCTAssertEqual(covered, [["2"], [], ["2"]])
+        XCTAssertEqual(desktop.probeQueries.last, [], "no probes")
+    }
+}
+
+/// The real probes: placed over the displays asked about, reported once placed, and removed.
+@MainActor
+final class SeeThroughProbesTests: XCTestCase {
+    func testProbesArePlacedReportedAndRemoved() throws {
+        let screen = try XCTUnwrap(NSScreen.screens.first)
+        let display = DesktopDisplay(id: "main", frame: CGRect(origin: .zero, size: screen.frame.size),
+                                     visibleFrame: CGRect(x: 0, y: 40, width: screen.frame.width, height: screen.frame.height - 80))
+        let probes = SeeThroughProbes()
+        func probeWindows() -> Int { NSApp.windows.filter { $0.level == SeeThroughProbes.level && $0.isVisible }.count }
+        XCTAssertTrue(probes.probes(on: [display]).isEmpty, "placed on the main thread, reported from the next call")
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        let placed = try XCTUnwrap(probes.probes(on: [display])["main"])
+        XCTAssertEqual(placed.map(\.point), DesktopWindowLayout.probePoints(of: display))
+        XCTAssertEqual(probeWindows(), placed.count)
+        _ = probes.probes(on: [])
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        XCTAssertEqual(probeWindows(), 0)
     }
 }
 

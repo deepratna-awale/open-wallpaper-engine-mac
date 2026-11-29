@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **Video wallpapers loop without a pause.** A video wallpaper, or a scene's video layer, used to stop for a moment at every loop: the picture held and the sound went quiet for about a third of a second, easy to hear on ASMR and ambient videos. The end now runs straight into the start, picture and sound. ([#657](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/657))
+- **Check for see-through windows** now sees windows with a blurred or vibrant background, such as Ghostty with background blur or Vesktop with vibrancy, which it took for opaque, and it no longer needs the Screen & System Audio Recording permission or takes snapshots, so macOS's recording indicator no longer blinks while it runs. It asks macOS where the desktop still shows under the windows instead. ([#661](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/661))
+
+### Changed
+
+- **Privacy Policy 1.6**: "Check for see-through windows" no longer uses the Screen & System Audio Recording permission, so the setup notice shows once more. ([#661](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/661))
 
 ## [1.0.0-beta.25] - 2026-11-24
 

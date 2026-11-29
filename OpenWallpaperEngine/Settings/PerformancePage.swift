@@ -14,9 +14,7 @@ struct PerformancePage: SettingsPage {
     private let displayHDR = DisplayHDRSupport.isAvailable()
     @State private var isEditingApplicationRules = false
     @StateObject private var renderSizes = RenderResolutionSizesModel()
-    /// Screen Recording is allowed, so "Check for see-through windows" can work.
-    @State private var hasScreenRecording = PermissionHelper.hasScreenRecordingPermission
-    
+
     init(globalSettings viewModel: GlobalSettingsViewModel) {
         self.viewModel = viewModel
     }
@@ -71,34 +69,12 @@ struct PerformancePage: SettingsPage {
         }
     }
 
-    /// "Check for see-through windows" (`WindowOpacityProbe`), under "Applications Cover the
-    /// Display" while that pauses. Turning it on asks for Screen Recording.
-    @ViewBuilder
+    /// "Check for see-through windows" (`SeeThroughProbes`), under "Applications Cover the
+    /// Display" while that pauses.
     private var seeThroughWindows: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Toggle("Check for see-through windows", isOn: Binding(
-                get: { viewModel.settings.seeThroughWindows },
-                set: { isOn in
-                    viewModel.settings.seeThroughWindows = isOn
-                    guard isOn else { return }
-                    PermissionHelper.requestScreenRecordingAccess()
-                    hasScreenRecording = PermissionHelper.hasScreenRecordingPermission
-                }))
-            if viewModel.settings.seeThroughWindows && !hasScreenRecording {
-                HStack {
-                    Text("Needs the Screen & System Audio Recording permission.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Button("Open Privacy Settings") { PermissionHelper.openScreenRecordingSettings() }
-                        .controlSize(.small)
-                }
-            }
-        }
-        .changedFromDefault(viewModel.isChanged(\.seeThroughWindows))
-        .help("Keeps a covered display's wallpaper playing when the windows over it are see-through. Tiny snapshots of those windows are checked for transparency in memory and discarded at once; nothing is saved or shared.")
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            hasScreenRecording = PermissionHelper.hasScreenRecordingPermission
-        }
+        Toggle("Check for see-through windows", isOn: $viewModel.settings.seeThroughWindows)
+            .changedFromDefault(viewModel.isChanged(\.seeThroughWindows))
+            .help("Keeps a covered display's wallpaper playing when the windows over it are see-through, blurred or translucent. macOS reports where the desktop still shows; nothing on screen is captured and no permission is needed.")
     }
 
     var body: some View {
