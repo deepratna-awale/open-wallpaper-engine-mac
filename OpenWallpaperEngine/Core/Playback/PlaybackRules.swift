@@ -50,7 +50,7 @@ struct PlaybackRules: Equatable {
     /// It isn't one of WE's per-display actions, so it doesn't take part in `playback`.
     var covered: GSPlayback
     /// "Check for see-through windows": a covered display whose windows let the wallpaper show
-    /// through keeps drawing (`WindowOpacityProbe`, which needs Screen Recording).
+    /// through keeps drawing (`SeeThroughProbes`).
     var seesThroughWindows: Bool
     /// The application rules that can act (enabled, with an action).
     var applicationRules: [ApplicationRule]

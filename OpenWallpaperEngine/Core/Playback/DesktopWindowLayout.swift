@@ -29,6 +29,13 @@ struct DesktopDisplay: Equatable {
     var visibleFrame: CGRect
 }
 
+/// A see-through probe (`SeeThroughProbes`): a point of the desktop, in the windows' coordinates,
+/// and whether the window server shows it, that is, nothing opaque is over it.
+struct DesktopProbe: Equatable {
+    var point: CGPoint
+    var visible: Bool
+}
+
 /// What the playback rules that watch windows see on one display.
 struct DisplayConditions: Equatable {
     /// The frontmost application's front window is on this display ("Other application focused").
@@ -143,55 +150,47 @@ enum DesktopWindowLayout {
         return covered
     }
 
-    /// Points sampled along the longer side of a display's visible area when windows' opacity is
-    /// known (`coveredDisplays(windows:displays:opacity:)`).
-    static let coverageSamples = 128
+    // MARK: - See-through windows
 
-    /// The windows `coveredDisplays` counts that overlap the visible area of one of `displays`.
-    static func coveringWindows(_ windows: [DesktopWindow], on displays: [DesktopDisplay]) -> [DesktopWindow] {
-        windows.filter { window in
-            counts(window, ignoring: []) && displays.contains { overlap(window.bounds, $0.visibleFrame) > 0 }
-        }
-    }
+    /// Probes along the longer side of a display's visible area ("Check for see-through windows",
+    /// `SeeThroughProbes`).
+    static let probeSamples = 24
+    /// A probe this close to a window's edge doesn't count for it: under a rounded corner or a
+    /// window's shadow, the window server reports the desktop as showing.
+    static let probeInset: CGFloat = 16
+    /// At least this many probes under the windows have to show the desktop for it to show through.
+    static let minimumVisibleProbes = 2
 
-    /// `coveredDisplays`, knowing where some windows are see-through (`opacity`, by window
-    /// number): the wallpaper shows at a point unless some window is opaque there, so the order
-    /// of the windows doesn't matter. A window missing from `opacity` hides all it covers. The
-    /// visible area is sampled on a grid of `coverageSamples` points along its longer side.
-    static func coveredDisplays(windows: [DesktopWindow], displays: [DesktopDisplay],
-                                opacity: [CGWindowID: WindowOpacityMask]) -> Set<String> {
-        guard !opacity.isEmpty else { return coveredDisplays(windows: windows, displays: displays) }
-        let shown = windows.filter { counts($0, ignoring: []) }
-        var covered: Set<String> = []
-        for display in displays {
-            let visible = display.visibleFrame
-            guard visible.width > 0, visible.height > 0 else { continue }
-            let onDisplay = shown.filter { overlap($0.bounds, visible) > 0 }
-            guard !onDisplay.isEmpty else { continue }
-            let scale = CGFloat(coverageSamples) / max(visible.width, visible.height)
-            let columns = max(1, Int((visible.width * scale).rounded()))
-            let rows = max(1, Int((visible.height * scale).rounded()))
-            var hidden = 0
-            for row in 0..<rows {
-                let y = visible.minY + (CGFloat(row) + 0.5) * visible.height / CGFloat(rows)
-                for column in 0..<columns {
-                    let point = CGPoint(x: visible.minX + (CGFloat(column) + 0.5) * visible.width / CGFloat(columns), y: y)
-                    if onDisplay.contains(where: { hides($0, at: point, opacity: opacity) }) { hidden += 1 }
-                }
+    /// Where the see-through probes of a display go: a grid of `probeSamples` points along the
+    /// longer side of its visible area, in the windows' coordinates.
+    static func probePoints(of display: DesktopDisplay) -> [CGPoint] {
+        let visible = display.visibleFrame
+        guard visible.width > 0, visible.height > 0 else { return [] }
+        let scale = CGFloat(probeSamples) / max(visible.width, visible.height)
+        let columns = max(1, Int((visible.width * scale).rounded()))
+        let rows = max(1, Int((visible.height * scale).rounded()))
+        return (0..<rows).flatMap { row in
+            (0..<columns).map { column in
+                CGPoint(x: visible.minX + (CGFloat(column) + 0.5) * visible.width / CGFloat(columns),
+                        y: visible.minY + (CGFloat(row) + 0.5) * visible.height / CGFloat(rows))
             }
-            if CGFloat(hidden) >= coveredShare * CGFloat(columns * rows) { covered.insert(display.id) }
         }
-        return covered
     }
 
-    /// Whether `window` hides the wallpaper at `point`.
-    private static func hides(_ window: DesktopWindow, at point: CGPoint,
-                              opacity: [CGWindowID: WindowOpacityMask]) -> Bool {
-        let bounds = window.bounds
-        guard bounds.contains(point) else { return false }
-        guard let mask = opacity[window.id] else { return true }
-        return mask.isOpaque(atUnit: CGPoint(x: (point.x - bounds.minX) / bounds.width,
-                                             y: (point.y - bounds.minY) / bounds.height))
+    /// Whether the wallpaper of a covered `display` shows through the windows over it, from what
+    /// the window server reports for its probes: a probe counts as hidden only under something
+    /// opaque, so a window with a see-through or blurred background leaves its probes showing.
+    /// Only probes well inside a covering window count, so the gaps between tiled windows, their
+    /// rounded corners and shadows don't; the desktop shows through when more of them than the
+    /// share `coveredDisplays` lets go uncovered (and at least `minimumVisibleProbes`) do.
+    static func showsThrough(_ probes: [DesktopProbe], windows: [DesktopWindow], display: DesktopDisplay) -> Bool {
+        let inner = windows.filter { counts($0, ignoring: []) && overlap($0.bounds, display.visibleFrame) > 0 }
+            .map { $0.bounds.insetBy(dx: probeInset, dy: probeInset) }
+            .filter { !$0.isNull && $0.width > 0 && $0.height > 0 }
+        let under = probes.filter { probe in inner.contains { $0.contains(probe.point) } }
+        guard !under.isEmpty else { return false }
+        let needed = max(minimumVisibleProbes, Int((CGFloat(under.count) * (1 - coveredShare)).rounded(.up)))
+        return under.lazy.filter(\.visible).count >= needed
     }
 
     /// The area `rects` cover together: the sum, over the vertical strips between their edges, of

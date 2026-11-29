@@ -287,8 +287,7 @@ struct GlobalSettings: Codable, Equatable {
     /// "Applications Cover the Display": Keep Running or Pause (`PlaybackRules.covered`). Pause by
     /// default: a display hidden under windows doesn't draw frames nobody sees.
     var applicationsCoverDisplay = GSPlayback.pause
-    /// "Check for see-through windows" (`WindowOpacityProbe`): off by default, as it needs
-    /// Screen Recording.
+    /// "Check for see-through windows" (`SeeThroughProbes`): off by default.
     var seeThroughWindows = false
     /// "On battery: use a lower quality preset" (`BatteryQuality`): off by default, as WE has no such setting.
     var batteryQuality = false
