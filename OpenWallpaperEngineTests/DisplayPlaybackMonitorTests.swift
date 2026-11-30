@@ -403,3 +403,10 @@ final class SeeThroughProbesTests: XCTestCase {
         XCTAssertTrue(probeWindows().isEmpty)
     }
 }
+
+private final class LockedFlag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var _value = false
+    var value: Bool { lock.lock(); defer { lock.unlock() }; return _value }
+    func set() { lock.lock(); _value = true; lock.unlock() }
+}
