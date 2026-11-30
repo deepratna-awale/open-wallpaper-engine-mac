@@ -11,7 +11,9 @@ import QuartzCore
 ///
 /// Two cheap signals, both judged over sustained windows and only after a grace period that
 /// covers first load and shader compilation:
-/// - the main thread not answering a ping from a background queue for `mainThreadStall`;
+/// - the main thread not answering a ping from a background queue: once for `mainThreadHang`, or
+///   for `mainThreadStall` twice within `stallRepeatWindow` (a one-off stall of a few seconds is
+///   usually the system or a menu, not the wallpaper);
 /// - the median wallpaper frame time over the last `frameWindow` exceeding `slowFrameMedian`.
 ///
 /// Frame times come from the scene renderer (CPU time per frame, including video drawn through
@@ -33,6 +35,8 @@ final class RenderWatchdog: @unchecked Sendable {
     struct Thresholds {
         var gracePeriod: TimeInterval = 20
         var mainThreadStall: TimeInterval = 3
+        var mainThreadHang: TimeInterval = 10
+        var stallRepeatWindow: TimeInterval = 120
         var slowFrameMedian: TimeInterval = 0.25
         var frameWindow: TimeInterval = 10
         var minimumFrameSamples = 5
@@ -54,6 +58,10 @@ final class RenderWatchdog: @unchecked Sendable {
     private var hasTripped = false
     private var frames: [(time: TimeInterval, duration: TimeInterval)] = []
     private var pingSentAt: TimeInterval?
+    /// The outstanding ping has already been counted as a stall.
+    private var pingCountedAsStall = false
+    /// When the last counted stall began, for `stallRepeatWindow`.
+    private var lastStallAt: TimeInterval?
     /// Per heartbeat source: when it last promised another beat, or nil while it promises none.
     private var heartbeats: [ObjectIdentifier: TimeInterval?] = [:]
     private var timer: DispatchSourceTimer?
@@ -74,6 +82,8 @@ final class RenderWatchdog: @unchecked Sendable {
             hasTripped = false
             frames.removeAll(keepingCapacity: true)
             pingSentAt = nil
+            pingCountedAsStall = false
+            lastStallAt = nil
         }
     }
 
@@ -83,6 +93,8 @@ final class RenderWatchdog: @unchecked Sendable {
             armedAt = nil
             frames.removeAll()
             pingSentAt = nil
+            pingCountedAsStall = false
+            lastStallAt = nil
         }
     }
 
@@ -109,9 +121,18 @@ final class RenderWatchdog: @unchecked Sendable {
         }
     }
 
-    /// The main thread answered the outstanding ping.
-    func mainThreadPongReceived() {
-        lock.withLock { pingSentAt = nil }
+    /// The main thread answered the outstanding ping; returns how long it took when that was long
+    /// enough to count as a stall.
+    @discardableResult
+    func mainThreadPongReceived() -> TimeInterval? {
+        lock.withLock {
+            defer {
+                pingSentAt = nil
+                pingCountedAsStall = false
+            }
+            guard pingCountedAsStall, let pingSentAt else { return nil }
+            return clock() - pingSentAt
+        }
     }
 
     /// `source` is alive now. `expectingMore` says whether it will keep beating: false while its
@@ -138,9 +159,18 @@ final class RenderWatchdog: @unchecked Sendable {
             if let pingSentAt {
                 // A ping sent during the grace period only counts from its end.
                 let stall = now - max(pingSentAt, graceEnd)
-                if stall > thresholds.mainThreadStall {
+                if stall > thresholds.mainThreadHang {
                     hasTripped = true
                     return .mainThreadStalled(seconds: stall)
+                }
+                if stall > thresholds.mainThreadStall, !pingCountedAsStall {
+                    pingCountedAsStall = true
+                    let start = max(pingSentAt, graceEnd)
+                    if let lastStallAt, start - lastStallAt <= thresholds.stallRepeatWindow {
+                        hasTripped = true
+                        return .mainThreadStalled(seconds: stall)
+                    }
+                    lastStallAt = start
                 }
             }
 
@@ -178,7 +208,11 @@ final class RenderWatchdog: @unchecked Sendable {
                 DispatchQueue.main.async { onTrip(trip) }
             }
             if self.mainThreadPingSent() {
-                DispatchQueue.main.async { [weak self] in self?.mainThreadPongReceived() }
+                DispatchQueue.main.async { [weak self] in
+                    if let stall = self?.mainThreadPongReceived() {
+                        OWELog.error(.app, "The main thread stalled for \(String(format: "%.1f", stall)) s")
+                    }
+                }
             }
         }
         timer.resume()
