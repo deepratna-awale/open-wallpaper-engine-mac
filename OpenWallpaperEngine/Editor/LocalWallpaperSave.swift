@@ -4,7 +4,8 @@ import OWESceneEditing
 /// Save as New Wallpaper: a copy of the wallpaper in the library with an overlay's edits (the
 /// Wallpaper Editor's draft) baked into its scene.json, its puppets as `.mdl` files, its user
 /// properties in project.json, the particle editor's documents as files and, when the user made
-/// one, the editor's thumbnail as its preview; the wallpaper itself isn't touched. The editor window's File menu and an MCP client's `wallpaper_editor_save_as_new`
+/// one, the editor's thumbnail as its preview, packed as Wallpaper Engine publishes a scene
+/// (`LocalWallpaperWriter`); the wallpaper itself isn't touched. The editor window's File menu and an MCP client's `wallpaper_editor_save_as_new`
 /// both save through here.
 enum LocalWallpaperSave {
     /// Saves the copy into the library; returns its folder.
@@ -34,7 +35,8 @@ enum LocalWallpaperSave {
                                                      editProject: { authoring?.applyProperties(to: &$0) },
                                                      files: baked.files,
                                                      additionalFiles: try overlay.editorFiles(),
-                                                     thumbnail: thumbnail)
+                                                     thumbnail: thumbnail,
+                                                     encoder: EditorTEXEncoder())
         OWELog.info(.library, "Saved \(wallpaper.project.title) with its editor edits as \(folder.path)")
         return folder
     }

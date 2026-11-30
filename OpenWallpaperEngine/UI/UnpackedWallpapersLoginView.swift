@@ -1,14 +1,13 @@
 import SwiftUI
 
 /// After an update, when wallpapers an earlier version unpacked wait for their package and there is
-/// no Steam login to download it with: why, the login, and a way to keep the loose copies instead.
+/// no Steam login to download it with: why, and the login.
 struct UnpackedWallpapersLoginView: View {
     @ObservedObject var account: SteamAccount
     let waiting: UnpackedBundleRestoreService.Waiting
-    /// There is a login, or the loose copies aren't kept any more.
+    /// There is a login.
     let startDownloads: () -> Void
     let onDismiss: () -> Void
-    @AppStorage(UnpackedBundleRestoreService.keepsLooseCopiesKey, store: .app) private var keepsLooseCopies = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -25,11 +24,9 @@ struct UnpackedWallpapersLoginView: View {
                 .font(.headline)
             SteamSignInView(account: account)
                 .padding(.vertical, 6)
-            Divider()
-            KeepUnpackedWallpapersToggle(keepsLooseCopies: $keepsLooseCopies)
             HStack {
                 Spacer()
-                if account.isSignedIn || keepsLooseCopies {
+                if account.isSignedIn {
                     Button("Done", action: onDismiss)
                         .keyboardShortcut(.defaultAction)
                 } else {
@@ -43,22 +40,6 @@ struct UnpackedWallpapersLoginView: View {
         .onChange(of: account.isSignedIn) { _, isSignedIn in
             if isSignedIn { startDownloads() }
         }
-        .onChange(of: keepsLooseCopies) { _, keeps in
-            if !keeps { startDownloads() }
-        }
     }
 }
 
-/// The setting, as the login after an update and Settings › Assets show it.
-struct KeepUnpackedWallpapersToggle: View {
-    @Binding var keepsLooseCopies: Bool
-
-    var body: some View {
-        Toggle(isOn: $keepsLooseCopies) {
-            Text("Don't re-download wallpapers that were unpacked before")
-            Text("They keep playing from their loose files. New downloads are never unpacked.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        }
-    }
-}

@@ -1,4 +1,5 @@
 import Foundation
+import WEFormat
 @testable import OWESceneEditing
 
 /// A small 2D scene: an image, a text layer parented to it, a particle system without an id, a
@@ -34,6 +35,13 @@ enum Fixtures {
         let root = try JSONSerialization.jsonObject(with: data) as! [String: Any]
         let objects = root["objects"] as! [[String: Any]]
         return objects.enumerated().first { index, object in ((object["id"] as? NSNumber)?.intValue ?? index) == id }!.element
+    }
+
+    /// The file at `path` in the `scene.pkg` of a wallpaper Save as New Wallpaper wrote.
+    static func packaged(_ path: String, in folder: URL) throws -> Data {
+        let files = try WEPackage.read(Data(contentsOf: folder.appending(path: "scene.pkg"))).files
+        guard let data = files[path] else { throw CocoaError(.fileReadNoSuchFile, userInfo: [NSFilePathErrorKey: path]) }
+        return data
     }
 
     static func temporaryDirectory() throws -> URL {
