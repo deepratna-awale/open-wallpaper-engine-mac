@@ -6,6 +6,28 @@
         <description>Open Wallpaper Engine updates. Items are added by .github/workflows/appcast.yml when a release is published.</description>
         <language>en</language>
         <item>
+            <title>1.0.0-beta.27</title>
+            <pubDate>Mon, 30 Nov 2026 06:55:22 +0000</pubDate>
+            <sparkle:version>32</sparkle:version>
+            <sparkle:shortVersionString>1.0.0-beta.27</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <enclosure url="https://github.com/deepratna-awale/open-wallpaper-engine-mac/releases/download/v1.0.0-beta.27/OpenWallpaperEngine-1.0.0-beta.27.zip" length="180682695" type="application/octet-stream" sparkle:edSignature="mykuIsy0S+Ws/si4ptuBC/ijewdVzt3eKafGHPGxqmN4NEjtPK5gZMYTnqpXIhXu4D5wE7IHNmgVobtN00ZiDg==" />
+            <sparkle:deltas>
+                <enclosure url="https://github.com/deepratna-awale/open-wallpaper-engine-mac/releases/download/v1.0.0-beta.27/OpenWallpaperEngine-1.0.0-beta.27-from-31.delta" sparkle:deltaFrom="31" length="2168466" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="976464" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="Kqa2pd3Hw8G7gjGzIecvMNBxwpTx0CuUALJf+dRyhxNZwHErSzJnICqDt4Y8jhaxFL8Oy8OLChS6kTnjxJmnBw==" />
+                <enclosure url="https://github.com/deepratna-awale/open-wallpaper-engine-mac/releases/download/v1.0.0-beta.27/OpenWallpaperEngine-1.0.0-beta.27-from-30.delta" sparkle:deltaFrom="30" length="3849578" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="976464" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="oBtjx2Ypjno5P1dYbGcd3UR+3cccXa1lmn3eptfXrR9zVLhpDAysUWU/5GTrEgjcaV+qy6DNfF8QRsoGB0BRBQ==" />
+                <enclosure url="https://github.com/deepratna-awale/open-wallpaper-engine-mac/releases/download/v1.0.0-beta.27/OpenWallpaperEngine-1.0.0-beta.27-from-29.delta" sparkle:deltaFrom="29" length="4036578" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="976464" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="DM4I+ogBzpBm/Y4THwVbF+o7mjeQ+durWItJGQUGYM3LdaUpknNK+5r5IaGd1pnJIZNI8cxKS4B4iLHRWgK1DA==" />
+            </sparkle:deltas>
+            <sparkle:channel>beta</sparkle:channel>
+            <sparkle:fullReleaseNotesLink>https://github.com/deepratna-awale/open-wallpaper-engine-mac/releases/tag/v1.0.0-beta.27</sparkle:fullReleaseNotesLink>
+            <link>https://github.com/deepratna-awale/open-wallpaper-engine-mac/releases/tag/v1.0.0-beta.27</link>
+            <description>&lt;h2 dir="auto"&gt;What's Changed&lt;/h2&gt;
+&lt;ul dir="auto"&gt;
+&lt;li&gt;fix(video): in-memory videos play again: loop the whole file by &lt;a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/deepratna-awale/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/deepratna-awale"&gt;@deepratna-awale&lt;/a&gt; in &lt;a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="6689129886" data-permission-text="Title is private" data-url="https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/664" data-hovercard-type="pull_request" data-hovercard-url="/deepratna-awale/open-wallpaper-engine-mac/pull/664/hovercard" href="https://github.com/deepratna-awale/open-wallpaper-engine-mac/pull/664"&gt;#664&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;docs(changelog): 1.0.0-beta.27 by &lt;a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/deepratna-awale/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/deepratna-awale"&gt;@deepratna-awale&lt;/a&gt; in &lt;a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="6689856338" data-permission-text="Title is private" data-url="https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/666" data-hovercard-type="pull_request" data-hovercard-url="/deepratna-awale/open-wallpaper-engine-mac/pull/666/hovercard" href="https://github.com/deepratna-awale/open-wallpaper-engine-mac/pull/666"&gt;#666&lt;/a&gt;&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p dir="auto"&gt;&lt;strong&gt;Full Changelog&lt;/strong&gt;: &lt;a class="commit-link" href="https://github.com/deepratna-awale/open-wallpaper-engine-mac/compare/v1.0.0-beta.26...v1.0.0-beta.27"&gt;&lt;tt&gt;v1.0.0-beta.26...v1.0.0-beta.27&lt;/tt&gt;&lt;/a&gt;&lt;/p&gt;</description>
+        </item>
+        <item>
             <title>1.0.0-beta.26</title>
             <pubDate>Sun, 29 Nov 2026 16:23:57 +0000</pubDate>
             <sparkle:version>31</sparkle:version>
