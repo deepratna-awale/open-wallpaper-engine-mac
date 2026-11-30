@@ -210,7 +210,7 @@ final class DesktopWindowLayoutTests: XCTestCase {
         let sidebar = CGRect(x: frame.minX, y: frame.minY, width: frame.width / 10, height: frame.height)
         XCTAssertTrue(DesktopWindowLayout.showsThrough(probes(of: left, showingIn: [sidebar]), windows: [window], display: left))
         let one = probes(of: left, showingIn: []).enumerated().map { index, probe in
-            DesktopProbe(point: probe.point, visible: index == 200)
+            DesktopProbe(point: probe.point, visible: index == 40)
         }
         XCTAssertFalse(DesktopWindowLayout.showsThrough(one, windows: [window], display: left))
     }

@@ -251,15 +251,16 @@ final class DisplayPlaybackMonitor {
 
     /// The displays `windows` cover, when the rules watch that. With "Check for see-through
     /// windows" on, a covered display gets see-through probes, and stays uncovered once they show
-    /// the desktop through the windows over it; probes not needed any more are removed. Runs on
-    /// the scan queue.
+    /// the desktop through the windows over it; the probes stay while the check is on, so a
+    /// display that is covered again (a Space switch) reports at once. Runs on the scan queue.
     nonisolated private static func coveredDisplays(_ windows: [DesktopWindow], _ inputs: Inputs,
                                                     sources: DisplayPlaybackSources) -> Set<String> {
         let rules = inputs.rules
         let covered = rules.watchesCoverage
             ? DesktopWindowLayout.coveredDisplays(windows: windows, displays: inputs.displays) : []
-        let probed = rules.seesThroughWindows ? inputs.displays.filter { covered.contains($0.id) } : []
-        let probes = sources.seeThroughProbes(probed)
+        let kept = rules.watchesCoverage && rules.seesThroughWindows ? inputs.displays : []
+        let probed = kept.filter { covered.contains($0.id) }
+        let probes = sources.seeThroughProbes(probed, kept)
         guard !probed.isEmpty else { return covered }
         let showing = probed.filter { display in
             probes[display.id].map { DesktopWindowLayout.showsThrough($0, windows: windows, display: display) } ?? false
