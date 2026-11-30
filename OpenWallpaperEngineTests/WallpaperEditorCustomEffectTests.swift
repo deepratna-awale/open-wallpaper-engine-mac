@@ -95,9 +95,9 @@ final class WallpaperEditorCustomEffectTests: XCTestCase {
                                                  assetsDirectory: SceneEditOverlayFiles.assets(for: identity).directory,
                                                  title: "Custom Effect Copy \(UUID().uuidString)")
         addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
-        XCTAssertEqual(try String(contentsOf: folder.appending(path: "effects/mine/shaders/effects/mine.frag"), encoding: .utf8),
-                       "void main() {}\n")
-        XCTAssertTrue(FileManager.default.fileExists(atPath: folder.appending(path: "effects/mine/effect.json").path))
+        let package = try PKGParser(url: folder.appending(path: "scene.pkg"))
+        XCTAssertEqual(package.extractFile(named: "effects/mine/shaders/effects/mine.frag"), Data("void main() {}\n".utf8))
+        XCTAssertNotNil(package.extractFile(named: "effects/mine/effect.json"))
     }
 
     private static func pixel(_ harness: SceneFrameHarness, x: Int, y: Int) throws -> SIMD3<Int>? {

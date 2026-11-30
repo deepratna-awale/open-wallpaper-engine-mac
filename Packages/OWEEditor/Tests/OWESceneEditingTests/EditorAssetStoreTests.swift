@@ -101,8 +101,8 @@ final class EditorAssetStoreTests: XCTestCase {
         let folder = try LocalWallpaperWriter().save(
             LocalWallpaperWriter.Source(directory: wallpaper, sceneFile: "scene.json", assetsDirectory: store.directory),
             scene: Data("{}".utf8), title: "Copy", into: library)
-        XCTAssertTrue(FileManager.default.fileExists(atPath: folder.appending(path: "materials/own.png").path))
-        XCTAssertTrue(FileManager.default.fileExists(atPath: folder.appending(path: "materials/\(imported.texture).png").path))
-        XCTAssertTrue(FileManager.default.fileExists(atPath: folder.appending(path: imported.model).path))
+        XCTAssertNoThrow(try Fixtures.packaged("materials/own.png", in: folder))
+        XCTAssertNoThrow(try Fixtures.packaged("materials/\(imported.texture).png", in: folder))
+        XCTAssertNoThrow(try Fixtures.packaged(imported.model, in: folder))
     }
 }

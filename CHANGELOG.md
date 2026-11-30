@@ -7,10 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Save as New Wallpaper writes a scene as Wallpaper Engine publishes one.** The new wallpaper is project.json and its preview beside a `scene.pkg` that holds the scene and its files, with the editor's PNG and JPEG textures written as `.tex`, so Wallpaper Engine plays the folder as it is. It used to be loose files. ([#671](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/671))
+
+### Removed
+
+- **"Don't re-download wallpapers that were unpacked before"** is gone from Settings › Assets and from the Steam login after an update. Workshop scenes an earlier version unpacked are always downloaded again and play from their package, as in Wallpaper Engine, also those with Wallpaper Editor or Scene Edit edits, which apply over the package as before. ([#671](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/671))
+
 ### Fixed
 
 - **Switching Spaces no longer makes the whole Mac lag with Check for see-through windows on**, and no longer unloads the wallpaper for making the app unresponsive. A display keeps its see-through check while the setting is on instead of rebuilding it every time it goes from covered to uncovered, the check follows a display whose usable area changes (the Dock or menu bar showing or hiding) without being rebuilt, and turning the setting off winds it down without a stall. It also uses a quarter of the windows it did (about 84 per covered display instead of 336). ([#667](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/667))
 - **Web wallpapers no longer crash the app when a player reports an endless track**, such as a live stream with an infinite duration. Track details still reach the wallpaper; the progress bar is treated as unavailable. Other values JSON can't carry (a user property saved as `inf` or `1e999`, a broken frame time, a damaged model's animation length) no longer crash the app either: they're skipped or reported as errors. ([#668](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/668))
+- **Helpers no longer crash when the app quits.** A background helper (editor previews, shader prewarm, wallpaper preparation, Live Photo or Android video render) that outlived the app left a crash report instead of exiting quietly. ([#673](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/673))
 - **Installing an update no longer restarts the Dock twice** with Theming and Restore on Quit on: the colours stay through the relaunch instead of going back on quit and being applied again a second later. ([#674](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/674))
 
 ## [1.0.0-beta.27] - 2026-11-30

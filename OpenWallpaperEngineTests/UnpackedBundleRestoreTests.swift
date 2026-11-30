@@ -75,7 +75,7 @@ final class UnpackedBundleRestoreTests: XCTestCase {
     /// Runs `restorer` over what the scan finds and waits until it's through.
     @MainActor
     private func restore(_ restorer: UnpackedBundleRestorer) async {
-        let bundles = UnpackedBundle.scan(storage: storage, hasEdits: { _ in false }).map { (bundle: $0, packageOnDisk: $0.packageOnDisk()) }
+        let bundles = UnpackedBundle.scan(storage: storage).map { (bundle: $0, packageOnDisk: $0.packageOnDisk()) }
         let finished = expectation(description: "restore finished")
         restorer.run(bundles) { finished.fulfill() }
         await fulfillment(of: [finished], timeout: 5)
@@ -87,7 +87,7 @@ final class UnpackedBundleRestoreTests: XCTestCase {
         let storage = self.storage!
         let finished = expectation(description: "restore after the login finished")
         restorer.resumeDownloads(scan: {
-            UnpackedBundle.scan(storage: storage, hasEdits: { _ in false }).map { (bundle: $0, packageOnDisk: $0.packageOnDisk()) }
+            UnpackedBundle.scan(storage: storage).map { (bundle: $0, packageOnDisk: $0.packageOnDisk()) }
         }, onFinished: { finished.fulfill() })
         await fulfillment(of: [finished], timeout: 5)
     }
@@ -105,7 +105,7 @@ final class UnpackedBundleRestoreTests: XCTestCase {
         _ = try makeBundle("mine")
         _ = try makeBundle("copied", workshopid: "1000000003")
         try write(Data(#"{"file": "scene.json", "type": "scene", "title": "P"}"#.utf8), to: "1000000004/project.json", in: storage)
-        let bundles = UnpackedBundle.scan(storage: storage, hasEdits: { _ in false })
+        let bundles = UnpackedBundle.scan(storage: storage)
         XCTAssertEqual(bundles.map(\.directory.lastPathComponent), ["1000000001", "copied", "mine"])
         XCTAssertEqual(bundles.map(\.workshopId), ["1000000001", "1000000003", nil])
         XCTAssertEqual(bundles.map(\.packageName), ["scene.pkg", "scene.pkg", "scene.pkg"])
@@ -120,7 +120,7 @@ final class UnpackedBundleRestoreTests: XCTestCase {
         XCTAssertEqual(downloader.waiting, [["1000000001"]], "listed before it's asked for")
         XCTAssertTrue(isAsDownloaded(folder))
         XCTAssertFalse(fm.fileExists(atPath: folder.appending(path: UnpackedBundle.restoredPrefix + "scene.pkg").path))
-        XCTAssertTrue(UnpackedBundle.scan(storage: storage, hasEdits: { _ in false }).isEmpty, "nothing left to do on the next launch")
+        XCTAssertTrue(UnpackedBundle.scan(storage: storage).isEmpty, "nothing left to do on the next launch")
     }
 
     @MainActor
@@ -132,7 +132,7 @@ final class UnpackedBundleRestoreTests: XCTestCase {
         XCTAssertEqual(downloader.requests, ["1000000001"])
         XCTAssertTrue(isUnpacked(folder))
         XCTAssertEqual(restorer.skipped.map(\.directory.lastPathComponent), ["1000000001"])
-        XCTAssertEqual(UnpackedBundle.scan(storage: storage, hasEdits: { _ in false }).count, 1, "tried again on a later launch")
+        XCTAssertEqual(UnpackedBundle.scan(storage: storage).count, 1, "tried again on a later launch")
     }
 
     /// An item gone from the Workshop is a download that fails: the loose copy stays.
@@ -281,27 +281,13 @@ final class UnpackedBundleRestoreTests: XCTestCase {
         XCTAssertTrue(isUnpacked(folder))
     }
 
-    /// A wallpaper with Wallpaper Editor or Scene Edit edits keeps its loose copy as it is.
-    func testAWallpaperWithEditsIsLeftAsItIs() throws {
-        let edited = try makeBundle("1000000001")
-        let drafted = try makeBundle("1000000002")
-        let sceneEdited = try makeBundle("1000000003")
-        _ = try makeBundle("1000000004")
+    /// Wallpaper Editor and Scene Edit edits live outside the folder, so an edited wallpaper gets
+    /// its package back too.
+    func testAWallpaperWithEditsIsRestoredToo() throws {
+        _ = try makeBundle("1000000001")
         let overlays = SceneEditOverlayStore(directory: storage.appending(path: "editor"))
         try write(Data("{}".utf8), to: "workshop-1000000001.json", in: overlays.directory)
-        XCTAssertEqual(overlays.fileURL(for: "workshop-1000000001").lastPathComponent, "workshop-1000000001.json")
-        try write(Data("{}".utf8), to: "Drafts/workshop-1000000002.json", in: overlays.directory)
-        let suite = "owe-tests-\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
-        defaults.set(["_owe_scene_object_7": "{}"], forKey: "SceneUserProperties.workshop-1000000003.display.2")
-        defaults.set(["speed": "2"], forKey: "SceneUserProperties.workshop-1000000004")
-        let hasEdits = { (folder: URL) in UnpackedBundle.hasEditorEdits(folder, defaults: defaults, overlays: overlays) }
-        XCTAssertTrue(hasEdits(edited))
-        XCTAssertTrue(hasEdits(drafted))
-        XCTAssertTrue(hasEdits(sceneEdited))
-        XCTAssertEqual(UnpackedBundle.scan(storage: storage, hasEdits: hasEdits).map(\.directory.lastPathComponent), ["1000000004"],
-                       "a user property alone isn't an edit")
+        XCTAssertEqual(UnpackedBundle.scan(storage: storage).map(\.directory.lastPathComponent), ["1000000001"])
     }
 
     /// Only what the unpacking wrote goes: files it didn't list, and files behind a link, stay.

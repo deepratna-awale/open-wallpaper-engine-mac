@@ -97,8 +97,9 @@ final class WallpaperEditorDraftTests: XCTestCase {
         XCTAssertEqual(try store.draft(for: identity.rawValue)?.field("alpha", of: 4), .number(0.5), "and its draft")
         XCTAssertTrue(editor.isEdited, "the window goes on editing the original's draft")
         let copies = try FileManager.default.contentsOfDirectory(at: library, includingPropertiesForKeys: nil)
-        let copy = try XCTUnwrap(copies.first { FileManager.default.fileExists(atPath: $0.appending(path: "scene.json").path) })
-        let scene = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(contentsOf: copy.appending(path: "scene.json"))) as? [String: Any])
+        let copy = try XCTUnwrap(copies.first { FileManager.default.fileExists(atPath: $0.appending(path: "scene.pkg").path) })
+        let packed = try XCTUnwrap(try PKGParser(url: copy.appending(path: "scene.pkg")).extractFile(named: "scene.json"))
+        let scene = try XCTUnwrap(try JSONSerialization.jsonObject(with: packed) as? [String: Any])
         let objects = try XCTUnwrap(scene["objects"] as? [[String: Any]])
         XCTAssertEqual((objects.first { ($0["id"] as? NSNumber)?.intValue == 4 }?["alpha"] as? NSNumber)?.doubleValue, 0.5,
                        "the new wallpaper has the draft baked in")
