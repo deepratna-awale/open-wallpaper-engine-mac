@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.28] - 2026-11-30
+
 ### Changed
 
 - **Save as New Wallpaper writes a scene as Wallpaper Engine publishes one.** The new wallpaper is project.json and its preview beside a `scene.pkg` that holds the scene and its files, with the editor's PNG and JPEG textures written as `.tex`, so Wallpaper Engine plays the folder as it is. It used to be loose files. ([#671](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/671))
