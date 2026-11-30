@@ -7,6 +7,7 @@ final class RenderWatchdogTests: XCTestCase {
     }
 
     private let thresholds = RenderWatchdog.Thresholds(gracePeriod: 20, mainThreadStall: 3,
+                                                       mainThreadHang: 10, stallRepeatWindow: 120,
                                                        slowFrameMedian: 0.25, frameWindow: 10,
                                                        minimumFrameSamples: 5, pollInterval: 0.5,
                                                        heartbeatTimeout: 10)
@@ -79,17 +80,52 @@ final class RenderWatchdogTests: XCTestCase {
         XCTAssertNil(watchdog.evaluate())
     }
 
-    func testMainThreadStallTripsPastTheLimit() {
+    func testMainThreadHangTripsPastTheLimit() {
         let (watchdog, clock) = makeWatchdog()
         watchdog.arm()
         clock.now += 20
         XCTAssertTrue(watchdog.mainThreadPingSent())
         XCTAssertFalse(watchdog.mainThreadPingSent(), "one ping in flight")
-        clock.now += 2.9
+        clock.now += 9.9
         XCTAssertNil(watchdog.evaluate())
         clock.now += 0.2
         guard case .mainThreadStalled(let seconds) = watchdog.evaluate() else { return XCTFail("expected a stall") }
-        XCTAssertEqual(seconds, 3.1, accuracy: 1e-6)
+        XCTAssertEqual(seconds, 10.1, accuracy: 1e-6)
+    }
+
+    func testOneOffStallDoesNotTrip() {
+        let (watchdog, clock) = makeWatchdog()
+        watchdog.arm()
+        clock.now += 20
+        watchdog.mainThreadPingSent()
+        for _ in 0..<16 {
+            clock.now += 0.5
+            XCTAssertNil(watchdog.evaluate())
+        }
+        XCTAssertEqual(watchdog.mainThreadPongReceived() ?? 0, 8, accuracy: 1e-6)
+        clock.now += 121
+        watchdog.mainThreadPingSent()
+        clock.now += 5
+        XCTAssertNil(watchdog.evaluate(), "stalls further apart than the repeat window")
+    }
+
+    func testRepeatedStallsTrip() {
+        let (watchdog, clock) = makeWatchdog()
+        watchdog.arm()
+        clock.now += 20
+        watchdog.mainThreadPingSent()
+        clock.now += 4
+        XCTAssertNil(watchdog.evaluate())
+        XCTAssertNotNil(watchdog.mainThreadPongReceived())
+        clock.now += 60
+        watchdog.mainThreadPingSent()
+        clock.now += 2
+        XCTAssertNil(watchdog.evaluate())
+        XCTAssertNil(watchdog.mainThreadPongReceived(), "a short wait is not a stall")
+        watchdog.mainThreadPingSent()
+        clock.now += 3.5
+        guard case .mainThreadStalled(let seconds) = watchdog.evaluate() else { return XCTFail("expected a stall") }
+        XCTAssertEqual(seconds, 3.5, accuracy: 1e-6)
     }
 
     func testAnsweredPingsDoNotTrip() {
@@ -109,7 +145,7 @@ final class RenderWatchdogTests: XCTestCase {
         watchdog.arm()
         clock.now += 5
         watchdog.mainThreadPingSent()
-        clock.now += 17 // 2 s past the grace period, 17 s since the ping.
+        clock.now += 24 // 9 s past the grace period, 24 s since the ping.
         XCTAssertNil(watchdog.evaluate())
         clock.now += 1.5
         XCTAssertNotNil(watchdog.evaluate())
