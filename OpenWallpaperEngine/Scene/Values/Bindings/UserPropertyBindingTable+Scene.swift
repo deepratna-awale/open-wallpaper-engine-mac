@@ -1,4 +1,5 @@
 import Foundation
+import WEFormat
 
 extension UserPropertyBindingTable {
     /// The scene as its parsers read scene.json (`document`, recorded as `.scene`) with
@@ -17,6 +18,6 @@ extension UserPropertyBindingTable {
 
     /// `T` decoded from `json` the way the loader decodes files.
     static func decode<T: Decodable>(_ type: T.Type, from json: SceneJSON) throws -> T {
-        try JSONDecoder().decode(type, from: JSONSerialization.data(withJSONObject: json.foundationObject))
+        try JSONDecoder().decode(type, from: CheckedJSONSerialization.data(withJSONObject: json.foundationObject))
     }
 }

@@ -1,4 +1,5 @@
 import Foundation
+import WEFormat
 
 /// A Workshop preset item: another wallpaper (its base) plus a set of property values, as WE
 /// 2.8 installs one (Workshop 3332091404, a preset of 3122339805;
@@ -108,7 +109,7 @@ enum WorkshopPresetItem {
     /// `root` (a parsed project.json) as a project; nil, after one log line, when it isn't one.
     private static func project(from root: [String: Any], folder: URL) -> WEProject? {
         OWELog.attempt(.library, "Preset: project in \(folder.lastPathComponent)") {
-            try JSONDecoder().decode(WEProject.self, from: JSONSerialization.data(withJSONObject: root))
+            try JSONDecoder().decode(WEProject.self, from: CheckedJSONSerialization.data(withJSONObject: root))
         }
     }
 }

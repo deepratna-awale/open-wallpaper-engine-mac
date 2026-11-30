@@ -1,4 +1,5 @@
 import Foundation
+import WEFormat
 
 /// WE's New Material (the asset browser's context menu, "Enter filename for the new material:"):
 /// a material file of the project, named by the author, kept with the editor's files.
@@ -31,7 +32,7 @@ extension EditorAssetStore {
             number += 1
         }
         let path = "materials/\(candidate).json"
-        try write(try JSONSerialization.data(withJSONObject: Self.newMaterial, options: [.prettyPrinted, .sortedKeys]), to: path)
+        try write(try CheckedJSONSerialization.data(withJSONObject: Self.newMaterial, options: [.prettyPrinted, .sortedKeys]), to: path)
         return path
     }
 }

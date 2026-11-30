@@ -26,6 +26,13 @@ final class WebWallpaperMediaBridgeTests: XCTestCase {
         XCTAssertEqual(timeline.event["duration"] as? Double, 200)
     }
 
+    func testANonFiniteTimelineIsDroppedInsteadOfRaising() {
+        XCTAssertNil(WebWallpaperMediaBridge.deliveryScript(.timeline(.init(position: 12, duration: .infinity))))
+        XCTAssertNil(WebWallpaperMediaBridge.deliveryScript(.timeline(.init(position: .nan, duration: 200))))
+        let script = WebWallpaperMediaBridge.deliveryScript(.timeline(.init(position: 12, duration: 200)))
+        XCTAssertEqual(script, "window.__oweDeliverMedia&&window.__oweDeliverMedia('timeline',{\"duration\":200,\"position\":12});")
+    }
+
     func testThumbnailIsAPNGDataURLWithHexColours() {
         let png = Data([0x89, 0x50, 0x4E, 0x47])
         let thumbnail = MediaSessionState.Thumbnail(artwork: 1, colors: colors, png: png)

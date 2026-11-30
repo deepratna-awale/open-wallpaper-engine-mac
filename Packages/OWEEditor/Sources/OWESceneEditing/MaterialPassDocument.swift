@@ -96,7 +96,7 @@ public struct MaterialPassDocument: Hashable, Sendable {
     }
 
     public func jsonData() throws -> Data {
-        try JSONSerialization.data(withJSONObject: SceneJSONValue.object(root).any, options: [.prettyPrinted, .sortedKeys])
+        try CheckedJSONSerialization.data(withJSONObject: SceneJSONValue.object(root).any, options: [.prettyPrinted, .sortedKeys])
     }
 }
 

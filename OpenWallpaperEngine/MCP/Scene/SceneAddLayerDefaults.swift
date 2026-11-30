@@ -1,6 +1,7 @@
 import Foundation
 import OWEControlProtocol
 import OWESceneEditing
+import WEFormat
 
 /// What `add_layer` sizes and places a new layer by when the request leaves it out: the scene as
 /// the renderer draws it (`SceneContentLoader.sceneSize(of:)`, WE's canvas, 0x14018b2c0) and
@@ -16,7 +17,7 @@ enum SceneAddLayerDefaults {
                 throw SceneEditOverlayError.notAScene
             }
             try overlay.apply(to: &root)
-            scene = try JSONDecoder().decode(WEScene.self, from: JSONSerialization.data(withJSONObject: root))
+            scene = try JSONDecoder().decode(WEScene.self, from: CheckedJSONSerialization.data(withJSONObject: root))
         } catch {
             OWELog.error(.app, "MCP: add_layer can't read the scene's size: \(error)")
             throw ControlError(.failed, "The scene's size can't be read: \(error.localizedDescription)")

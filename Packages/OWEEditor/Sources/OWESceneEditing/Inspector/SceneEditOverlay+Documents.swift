@@ -1,4 +1,5 @@
 import Foundation
+import WEFormat
 
 /// The JSON documents the scene's own layers read that the editor changed (an image layer's
 /// material, for Lighting & Reflections), kept in the overlay (`SceneEditOverlay.documents`) by
@@ -24,7 +25,7 @@ extension SceneEditOverlay {
         var files: [String: Data] = [:]
         for (path, document) in documents ?? [:] {
             // Values read from JSON always write back as JSON.
-            if let data = try? JSONSerialization.data(withJSONObject: document.any, options: [.fragmentsAllowed]) {
+            if let data = try? CheckedJSONSerialization.data(withJSONObject: document.any, options: [.fragmentsAllowed]) {
                 files[path] = data
             }
         }

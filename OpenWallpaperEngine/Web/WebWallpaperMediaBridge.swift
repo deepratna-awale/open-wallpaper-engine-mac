@@ -1,4 +1,5 @@
 import Foundation
+import WEFormat
 
 /// WE's media integration for web wallpapers: `window.wallpaperRegisterMedia…Listener` and
 /// `window.wallpaperMediaIntegration`, fed from the app's `MediaSessionSource`.
@@ -77,7 +78,7 @@ enum WebWallpaperMediaBridge {
         let (kind, event) = event(for: change)
         let data: Data
         do {
-            data = try JSONSerialization.data(withJSONObject: event, options: [.sortedKeys])
+            data = try CheckedJSONSerialization.data(withJSONObject: event, options: [.sortedKeys])
         } catch {
             OWELog.error(.web, "The media \(kind) event can't be encoded for the page: \(error)")
             return nil

@@ -1,4 +1,5 @@
 import Foundation
+import WEFormat
 
 /// A script's `scriptproperties` object, kept as canonical JSON so it is Equatable and Sendable.
 struct SceneScriptProperties: Equatable {
@@ -9,7 +10,7 @@ struct SceneScriptProperties: Equatable {
 
     init(json dictionary: [String: Any]) {
         do {
-            json = try JSONSerialization.data(withJSONObject: dictionary, options: [.sortedKeys])
+            json = try CheckedJSONSerialization.data(withJSONObject: dictionary, options: [.sortedKeys])
         } catch {
             OWELog.error(.scene, "SceneScriptProperties: cannot encode \(dictionary.keys.sorted()): \(error)")
             json = Data("{}".utf8)
