@@ -1,8 +1,12 @@
+import CoreGraphics
 import Foundation
+import ImageIO
 import WEFormat
 
 /// Save as New Wallpaper: a new wallpaper folder in the library with the edits baked into its
-/// scene.json. The source wallpaper (a Workshop item, usually) is only read.
+/// scene.json, laid out as Wallpaper Engine publishes a scene: project.json and the preview beside
+/// a `scene.pkg` that holds everything else. The source wallpaper (a Workshop item, usually) is
+/// only read.
 public struct LocalWallpaperWriter {
     public struct Source {
         /// The wallpaper's folder.
@@ -10,9 +14,9 @@ public struct LocalWallpaperWriter {
         /// project.json's `file`, e.g. `scene.json`.
         public var sceneFile: String
         /// The files of the wallpaper's `.pkg` by their path inside it, when the scene is packed;
-        /// they are written as loose files and the package left out, as the app's own converter does.
+        /// they go into the copy's package in place of the source's.
         public var packageFiles: [String: Data]?
-        /// The package's name in the folder (`scene.pkg`), left out of the copy.
+        /// The package's name in the folder (`scene.pkg`), not copied as a file.
         public var packageName: String?
         /// The editor's own files for the wallpaper (`EditorAssetStore`): imported images, sounds,
         /// fonts and painted masks, which the edited scene names. Copied in beside the wallpaper's.
@@ -49,12 +53,14 @@ public struct LocalWallpaperWriter {
     /// into the copy by their path (the editor's puppets, `PuppetSceneBake`), then
     /// `additionalFiles` (the particle editor's documents) over it. `thumbnail`, when the user made
     /// one (Take Snapshot, Record GIF), replaces the source's preview (`writeThumbnail`); without
-    /// one the copy keeps the source's.
+    /// one the copy keeps the source's. Last, everything but project.json and the preview goes into
+    /// the package (`pack`), with `encoder` writing PNG and JPEG textures as `.tex`.
     @discardableResult
     public func save(_ source: Source, scene: Data, title: String, into library: URL,
                      editProject: ((inout [String: Any]) -> Void)? = nil,
                      files: [String: Data] = [:], additionalFiles: [String: Data] = [:],
-                     thumbnail: WallpaperThumbnail? = nil) throws -> URL {
+                     thumbnail: WallpaperThumbnail? = nil,
+                     encoder: (any EditorTextureEncoding)? = nil) throws -> URL {
         try fileManager.createDirectory(at: library, withIntermediateDirectories: true)
         let staging = library.appending(path: ".owe-editor-\(UUID().uuidString)", directoryHint: .isDirectory)
         do {
@@ -76,6 +82,7 @@ public struct LocalWallpaperWriter {
             try scene.write(to: try Self.contained(source.sceneFile, in: staging), options: .atomic)
             try writeProject(in: staging, title: title, edit: editProject)
             if let thumbnail { try writeThumbnail(thumbnail, into: staging) }
+            try pack(staging, sceneFile: source.sceneFile, encoder: encoder)
             let destination = uniqueFolder(named: Self.folderName(title), in: library)
             try fileManager.moveItem(at: staging, to: destination)
             return destination
@@ -164,6 +171,56 @@ public struct LocalWallpaperWriter {
         edits.apply(to: &project)
         let written = try JSONSerialization.data(withJSONObject: project, options: [.prettyPrinted, .sortedKeys])
         try written.write(to: url, options: .atomic)
+    }
+
+    /// Moves every file of `folder` but project.json and the preview it names into
+    /// `<scene file's name>.pkg`, as WE's editor packs a scene when it publishes one. WE reads a
+    /// texture only from a `.tex`, so a PNG or JPEG under `materials/` without one goes in as a
+    /// `.tex` that `encoder` writes with WE's default import options (the texture the renderer
+    /// draws from the picture); without an encoder it goes in as it is.
+    func pack(_ folder: URL, sceneFile: String, encoder: (any EditorTextureEncoding)?) throws {
+        let projectURL = WEProjectFile.url(in: folder)
+        let project = (try? JSONSerialization.jsonObject(with: Data(contentsOf: projectURL))) as? [String: Any]
+        let preview = (project?["preview"] as? String)?.lowercased()
+        let kept = Set([WEProjectFile.fileName.lowercased()] + (preview.map { [$0] } ?? []))
+        let root = folder.resolvingSymlinksInPath().path
+        var files: [String: URL] = [:]
+        let enumerator = fileManager.enumerator(at: folder, includingPropertiesForKeys: [.isRegularFileKey],
+                                                 options: [.skipsHiddenFiles])
+        while let url = enumerator?.nextObject() as? URL {
+            guard (try url.resourceValues(forKeys: [.isRegularFileKey])).isRegularFile == true else { continue }
+            let path = String(url.resolvingSymlinksInPath().path.dropFirst(root.count + 1))
+            if !kept.contains(path.lowercased()) { files[path] = url }
+        }
+        let converted = folder.appending(path: ".owe-textures-\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? fileManager.removeItem(at: converted) } // Scratch copies of the converted textures.
+        if let encoder {
+            for (path, url) in files where Self.isPictureTexture(path) {
+                let tex = (path as NSString).deletingPathExtension + ".tex"
+                guard files[tex] == nil else { continue }
+                guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+                      let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { continue }
+                let output = converted.appending(path: tex)
+                try fileManager.createDirectory(at: output.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try encoder.texture(image, options: TextureImportOptions()).write(to: output, options: .atomic)
+                files[path] = nil
+                files[tex] = output
+            }
+        }
+        let package = folder.appending(path: (sceneFile as NSString).deletingPathExtension + ".pkg")
+        let staged = folder.appending(path: ".owe-package-\(UUID().uuidString)")
+        try WEPackage.write(files, to: staged)
+        for item in try fileManager.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+        where item.lastPathComponent != staged.lastPathComponent && !kept.contains(item.lastPathComponent.lowercased()) {
+            try fileManager.removeItem(at: item)
+        }
+        try fileManager.moveItem(at: staged, to: package)
+    }
+
+    /// A PNG or JPEG under `materials/`: a texture WE would read from a `.tex`.
+    static func isPictureTexture(_ path: String) -> Bool {
+        let lowered = path.lowercased()
+        return lowered.hasPrefix("materials/") && ["png", "jpg", "jpeg"].contains((lowered as NSString).pathExtension)
     }
 
     /// What ties a project to its Workshop item.
