@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Web wallpapers no longer crash the app when a player reports an endless track**, such as a live stream with an infinite duration. Track details still reach the wallpaper; the progress bar is treated as unavailable. ([#668](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/668))
+
 ## [1.0.0-beta.27] - 2026-11-30
 
 ### Fixed
