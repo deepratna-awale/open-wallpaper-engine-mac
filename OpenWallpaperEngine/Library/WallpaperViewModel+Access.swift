@@ -1,6 +1,7 @@
 import SwiftUI
 import AVKit
 import Combine
+import WEFormat
 
 extension WallpaperViewModel {
     /// The wallpaper of the display selected in the UI. Read only: changing wallpapers goes
@@ -395,11 +396,11 @@ extension WallpaperViewModel {
                 try fileManager.createDirectory(at: finalDestination.appending(path: "models"), withIntermediateDirectories: true)
                 try fileManager.createDirectory(at: finalDestination.appending(path: "materials"), withIntermediateDirectories: true)
                 try textureData.write(to: finalDestination.appending(path: "materials/image.\(textureExtension)"), options: .atomic)
-                try JSONSerialization.data(withJSONObject: scene)
+                try CheckedJSONSerialization.data(withJSONObject: scene)
                     .write(to: finalDestination.appending(path: "scene.json"), options: .atomic)
-                try JSONSerialization.data(withJSONObject: model)
+                try CheckedJSONSerialization.data(withJSONObject: model)
                     .write(to: finalDestination.appending(path: "models/image.json"), options: .atomic)
-                try JSONSerialization.data(withJSONObject: material)
+                try CheckedJSONSerialization.data(withJSONObject: material)
                     .write(to: finalDestination.appending(path: "materials/image.json"), options: .atomic)
                 if let preview = NSBitmapImageRep(data: data)?.representation(using: .jpeg, properties: [:]) {
                     try preview.write(to: finalDestination.appending(path: "preview.jpg"), options: .atomic)

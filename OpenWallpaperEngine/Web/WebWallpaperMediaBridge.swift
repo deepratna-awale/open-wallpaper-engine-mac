@@ -1,4 +1,5 @@
 import Foundation
+import WEFormat
 
 /// WE's media integration for web wallpapers: `window.wallpaperRegisterMedia…Listener` and
 /// `window.wallpaperMediaIntegration`, fed from the app's `MediaSessionSource`.
@@ -75,14 +76,9 @@ enum WebWallpaperMediaBridge {
     /// The script that hands one change to the page's listeners, or nil if it can't be encoded.
     static func deliveryScript(_ change: MediaSessionState.Change) -> String? {
         let (kind, event) = event(for: change)
-        // JSONSerialization raises an Objective-C exception, not a Swift error, for NaN or infinity.
-        guard JSONSerialization.isValidJSONObject(event) else {
-            OWELog.error(.web, "The media \(kind) event has a value JSON can't carry; it isn't sent to the page")
-            return nil
-        }
         let data: Data
         do {
-            data = try JSONSerialization.data(withJSONObject: event, options: [.sortedKeys])
+            data = try CheckedJSONSerialization.data(withJSONObject: event, options: [.sortedKeys])
         } catch {
             OWELog.error(.web, "The media \(kind) event can't be encoded for the page: \(error)")
             return nil

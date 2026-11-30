@@ -55,6 +55,27 @@ final class WebWallpaperPropertyBridgeTests: XCTestCase {
         XCTAssertTrue(WebWallpaperPropertyBridge.audioDeliveryScript(samples).hasPrefix("window.__oweDeliverAudio"))
     }
 
+    func testANaNAudioValueIsZeroNotJavaScriptNaN() {
+        let samples = WebWallpaperPropertyBridge.audioArray(left: [.nan, .infinity], right: [-.infinity])
+        XCTAssertEqual(samples[0], 0)
+        XCTAssertEqual(samples[1], 1)
+        XCTAssertEqual(samples[64], 0)
+        XCTAssertFalse(WebWallpaperPropertyBridge.audioDeliveryScript(samples).contains("nan"))
+    }
+
+    /// `Double("inf")`, `Double("nan")` and `Double("1e999")` parse, but JSON can't carry them: a
+    /// stored value like that stays a string, and the other properties still reach the page.
+    func testNonFiniteNumberTextStaysAStringAndThePayloadStillEncodes() throws {
+        for text in ["inf", "-infinity", "nan", "1e999"] {
+            XCTAssertEqual(WebWallpaperPropertyBridge.jsonValue(type: "slider", value: text) as? String, text)
+        }
+        let properties = WebWallpaperPropertyBridge.declaredProperties(projectRoot: project)
+        let payload = WebWallpaperPropertyBridge.payload(properties: properties, values: ["speed": "1e999", "showclock": "true"])
+        let script = try XCTUnwrap(WebWallpaperPropertyBridge.applyUserPropertiesScript(payload))
+        XCTAssertTrue(script.contains("\"showclock\":{\"type\":\"bool\",\"value\":true}"))
+        XCTAssertTrue(script.contains("\"value\":\"1e999\""))
+    }
+
     func testGeneralPropertiesCarryFPS() {
         XCTAssertTrue(WebWallpaperPropertyBridge.applyGeneralPropertiesScript(fps: 15).contains("{fps:15}"))
     }

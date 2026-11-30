@@ -2,6 +2,7 @@ import SwiftUI
 import AVFoundation
 import OWEInspectorKit
 import OWESceneEditing
+import WEFormat
 
 /// The inspector's unsaved edits over the store it saves to.
 struct SceneInspectorEditBuffer {
@@ -72,7 +73,7 @@ final class SceneInspectorModel: ObservableObject {
         func rawJSON(_ path: String) -> String? {
             guard let data = data(path),
                   let json = try? JSONSerialization.jsonObject(with: data),
-                  let formatted = try? JSONSerialization.data(withJSONObject: json, options: [.prettyPrinted, .sortedKeys]) else { return nil }
+                  let formatted = try? CheckedJSONSerialization.data(withJSONObject: json, options: [.prettyPrinted, .sortedKeys]) else { return nil }
             return String(data: formatted, encoding: .utf8)
         }
         guard let sceneData = data(scenePath),
@@ -426,7 +427,7 @@ final class SceneInspectorModel: ObservableObject {
 
     func musicAmount(for control: SceneInspectorEffectControl) -> Double {
         let values = storedValues
-        let raw = Double(values[musicAmountKey(for: control)] ?? "0") ?? 0
+        let raw = Double(values[musicAmountKey(for: control)] ?? "0").flatMap { $0.isFinite ? $0 : nil } ?? 0
         return control.displaysDegrees ? raw * 180 / .pi : raw
     }
 
@@ -579,7 +580,7 @@ final class SceneInspectorModel: ObservableObject {
         guard let data = rawObject.data(using: .utf8),
               var object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return rawObject }
         object["origin"] = origin
-          guard let formatted = try? JSONSerialization.data(withJSONObject: object, options: [.prettyPrinted, .sortedKeys]) else { return rawObject }
+          guard let formatted = try? CheckedJSONSerialization.data(withJSONObject: object, options: [.prettyPrinted, .sortedKeys]) else { return rawObject }
           return String(data: formatted, encoding: .utf8) ?? rawObject
     }
 
@@ -636,8 +637,8 @@ final class SceneInspectorModel: ObservableObject {
         guard let object = parsedObject(item) else { return 1 } // not an object: WE's default
         switch object["alpha"] {
         case nil: return 1
-        case let number as NSNumber: return number.doubleValue
-        case let text as String: return Double(text.trimmingCharacters(in: .whitespaces))
+        case let number as NSNumber: return number.doubleValue.isFinite ? number.doubleValue : nil
+        case let text as String: return Double(text.trimmingCharacters(in: .whitespaces)).flatMap { $0.isFinite ? $0 : nil }
         default: return nil
         }
     }
@@ -926,7 +927,7 @@ final class SceneInspectorModel: ObservableObject {
     }
 
     private func prettyJSON(_ json: Any) -> String {
-        guard let data = try? JSONSerialization.data(withJSONObject: json, options: [.prettyPrinted, .sortedKeys]) else { return "{}" }
+        guard let data = try? CheckedJSONSerialization.data(withJSONObject: json, options: [.prettyPrinted, .sortedKeys]) else { return "{}" }
         return String(data: data, encoding: .utf8) ?? "{}"
     }
 

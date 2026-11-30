@@ -1,4 +1,5 @@
 import Foundation
+import WEFormat
 
 /// One page's `directory` properties (`WebDirectoryProperty`): watches each chosen folder, keeps
 /// its matching files, sends a `fetchall` property's additions, changes and removals to the page
@@ -149,7 +150,7 @@ final class WebDirectoryFeed {
 
     private static func json(_ value: Any) -> String {
         // A string or an array of strings always serializes.
-        let data = (try? JSONSerialization.data(withJSONObject: value, options: [.fragmentsAllowed, .withoutEscapingSlashes])) ?? Data("null".utf8)
+        let data = (try? CheckedJSONSerialization.data(withJSONObject: value, options: [.fragmentsAllowed, .withoutEscapingSlashes])) ?? Data("null".utf8)
         return String(decoding: data, as: UTF8.self)
     }
 

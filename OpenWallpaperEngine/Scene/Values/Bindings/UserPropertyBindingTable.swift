@@ -1,4 +1,5 @@
 import Foundation
+import WEFormat
 
 /// Every user-property binding of a loaded scene, and the one place bound values are resolved.
 ///
@@ -182,7 +183,7 @@ final class UserPropertyBindingTable {
         if recorded { noteRead(path) } else { record(document, json: json) }
         guard lock.withLock({ !(bindingsByDocument[document] ?? []).isEmpty }) else { return data }
         do {
-            return try JSONSerialization.data(withJSONObject: resolvedDocument(json, document: document,
+            return try CheckedJSONSerialization.data(withJSONObject: resolvedDocument(json, document: document,
                                                                                properties: properties).foundationObject)
         } catch {
             OWELog.error(.scene, "Can't write \(path) with its user properties resolved: \(error)")

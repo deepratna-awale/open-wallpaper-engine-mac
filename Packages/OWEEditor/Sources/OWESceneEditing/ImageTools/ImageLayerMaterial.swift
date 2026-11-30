@@ -101,13 +101,13 @@ extension EditorAssetStore {
     /// Writes `material` and a copy of the layer's model drawing it into the edits' files, named
     /// by their content; returns the new model's path, the layer's next `image`.
     public func writeLayerMaterial(_ material: [String: Any], basedOn source: ImageLayerMaterial) throws -> String {
-        let materialData = try JSONSerialization.data(withJSONObject: material, options: [.prettyPrinted, .sortedKeys])
+        let materialData = try CheckedJSONSerialization.data(withJSONObject: material, options: [.prettyPrinted, .sortedKeys])
         let materialTitle = ((source.materialPath as NSString).lastPathComponent as NSString).deletingPathExtension
         let materialPath = "materials/editor/\(Self.assetName(materialTitle, data: materialData)).json"
         try write(materialData, to: materialPath)
         var model = source.model
         model["material"] = materialPath
-        let modelData = try JSONSerialization.data(withJSONObject: model, options: [.prettyPrinted, .sortedKeys])
+        let modelData = try CheckedJSONSerialization.data(withJSONObject: model, options: [.prettyPrinted, .sortedKeys])
         let modelTitle = ((source.modelPath as NSString).lastPathComponent as NSString).deletingPathExtension
         let modelPath = "models/editor/\(Self.assetName(modelTitle, data: modelData)).json"
         try write(modelData, to: modelPath)
