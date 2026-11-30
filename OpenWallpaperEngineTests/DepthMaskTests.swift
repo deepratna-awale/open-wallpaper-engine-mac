@@ -71,8 +71,8 @@ final class DepthMaskTests: XCTestCase {
             LocalWallpaperWriter.Source(directory: source, sceneFile: "scene.json", assetsDirectory: editorFiles),
             scene: try session.overlay.applied(to: sceneData), title: "Masked", into: scratch.appending(path: "library"))
 
-        XCTAssertEqual(try Data(contentsOf: copy.appending(path: "materials/\(path).tex")), tex, "the mask is a file of the copy")
-        let scene = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: copy.appending(path: "scene.json"))) as? [String: Any])
+        XCTAssertEqual(try packaged("materials/\(path).tex", in: copy), tex, "the mask is a file of the copy")
+        let scene = try XCTUnwrap(JSONSerialization.jsonObject(with: packaged("scene.json", in: copy)) as? [String: Any])
         let objects = try XCTUnwrap(scene["objects"] as? [[String: Any]])
         let layer = try XCTUnwrap(objects.first { ($0["id"] as? Int) == 10 })
         let effect = try XCTUnwrap((layer["effects"] as? [[String: Any]])?.first)
@@ -128,9 +128,9 @@ final class DepthMaskTests: XCTestCase {
         let copy = try LocalWallpaperWriter().save(
             LocalWallpaperWriter.Source(directory: source, sceneFile: "scene.json", assetsDirectory: editorFiles),
             scene: try session.overlay.applied(to: sceneData), title: "Faded", into: scratch.appending(path: "library"))
-        XCTAssertEqual(try Data(contentsOf: copy.appending(path: "materials/\(path).tex")), tex, "the mask is a file of the copy")
-        XCTAssertTrue(FileManager.default.fileExists(atPath: copy.appending(path: "effects/opacity/effect.json").path))
-        let scene = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: copy.appending(path: "scene.json"))) as? [String: Any])
+        XCTAssertEqual(try packaged("materials/\(path).tex", in: copy), tex, "the mask is a file of the copy")
+        XCTAssertNotNil(try PKGParser(url: copy.appending(path: "scene.pkg")).extractFile(named: "effects/opacity/effect.json"))
+        let scene = try XCTUnwrap(JSONSerialization.jsonObject(with: packaged("scene.json", in: copy)) as? [String: Any])
         let objects = try XCTUnwrap(scene["objects"] as? [[String: Any]])
         let layer = try XCTUnwrap(objects.first { ($0["id"] as? Int) == 10 })
         let effect = try XCTUnwrap((layer["effects"] as? [[String: Any]])?.last)
@@ -194,5 +194,10 @@ final class DepthMaskTests: XCTestCase {
             }
         }
         return Double(sum) / Double(max(count, 1))
+    }
+
+    /// The file at `path` in the `scene.pkg` of a copy Save as New Wallpaper wrote.
+    private func packaged(_ path: String, in folder: URL) throws -> Data {
+        try XCTUnwrap(try PKGParser(url: folder.appending(path: "scene.pkg")).extractFile(named: path))
     }
 }

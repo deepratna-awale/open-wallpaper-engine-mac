@@ -2,28 +2,23 @@ import Combine
 import XCTest
 @testable import OpenWallpaperEngine
 
-/// When unpacked wallpapers are downloaded again: after launch, with a later login, and not at all
-/// while the user keeps the loose copies; and when a login is asked for.
+/// When unpacked wallpapers are downloaded again: after launch and with a later login; and when a
+/// login is asked for.
 @MainActor
 final class UnpackedBundleRestoreServiceTests: XCTestCase {
     private typealias Fake = FakeSteamHelperTransport
 
     private var storage: URL!
-    private var defaults: UserDefaults!
-    private var suite = ""
     private let fm = FileManager.default
     private let logins = PassthroughSubject<Void, Never>()
 
     override func setUp() async throws {
         storage = fm.temporaryDirectory.appending(path: "owe-unpacked-service-\(UUID().uuidString)")
         try fm.createDirectory(at: storage, withIntermediateDirectories: true)
-        suite = "owe-tests-\(UUID().uuidString)"
-        defaults = UserDefaults(suiteName: suite)
     }
 
     override func tearDown() async throws {
         try? fm.removeItem(at: storage) // scratch cleanup
-        defaults.removePersistentDomain(forName: suite)
     }
 
     /// An unpacked wallpaper whose loose files come to `bytes`.
@@ -43,11 +38,11 @@ final class UnpackedBundleRestoreServiceTests: XCTestCase {
     private func makeService(_ downloader: FakePackageDownloader, launchDelay: TimeInterval = 0) -> UnpackedBundleRestoreService {
         let storage = storage!
         return UnpackedBundleRestoreService(
-            downloader: downloader, loginSucceeded: logins.eraseToAnyPublisher(), defaults: defaults,
+            downloader: downloader, loginSucceeded: logins.eraseToAnyPublisher(),
             launchDelay: launchDelay, isShown: { _ in false },
             finish: { bundle, package in _ = bundle.finish(with: package) },
             scan: {
-                UnpackedBundle.scan(storage: storage, hasEdits: { _ in false }).map { (bundle: $0, packageOnDisk: $0.packageOnDisk()) }
+                UnpackedBundle.scan(storage: storage).map { (bundle: $0, packageOnDisk: $0.packageOnDisk()) }
             })
     }
 
@@ -94,40 +89,6 @@ final class UnpackedBundleRestoreServiceTests: XCTestCase {
         XCTAssertEqual(downloader.requests, ["1000000001"], "once")
     }
 
-    func testKeepingTheLooseCopiesDownloadsNothingUntilTurnedOff() async throws {
-        defaults.set(true, forKey: UnpackedBundleRestoreService.keepsLooseCopiesKey)
-        try makeBundle("1000000001")
-        try makeBundle("1000000002", archived: true)
-        let downloader = makeDownloader(isLoggedIn: true)
-        let service = makeService(downloader)
-        service.start()
-        try await waitFor("the launch run") { self.isAsDownloaded("1000000002") }
-        logins.send()
-        service.startDownloads()
-        try await Task.sleep(for: .milliseconds(100))
-        XCTAssertEqual(downloader.requests, [])
-        XCTAssertFalse(isAsDownloaded("1000000001"))
-
-        defaults.set(false, forKey: UnpackedBundleRestoreService.keepsLooseCopiesKey)
-        service.startDownloads()
-        try await waitFor("the download") { self.isAsDownloaded("1000000001") }
-    }
-
-    /// Turning the downloads off partway leaves the rest as it is.
-    func testKeepingTheRestPartway() async throws {
-        try makeBundle("1000000001")
-        try makeBundle("1000000002")
-        let downloader = makeDownloader(isLoggedIn: true)
-        let defaults = defaults!
-        downloader.onRequest = { defaults.set(true, forKey: UnpackedBundleRestoreService.keepsLooseCopiesKey) }
-        let service = makeService(downloader)
-        service.start()
-        try await waitFor("the first download") { self.isAsDownloaded("1000000001") }
-        try await Task.sleep(for: .milliseconds(100))
-        XCTAssertEqual(downloader.requests, ["1000000001"])
-        XCTAssertFalse(isAsDownloaded("1000000002"))
-    }
-
     // MARK: Asking for the login
 
     private func makeAccount(saved: Bool, respond: @escaping @Sendable (FakeSteamHelperRequest) -> [String] = { [Fake.result($0)] }) throws -> SteamAccount {
@@ -172,15 +133,11 @@ final class UnpackedBundleRestoreServiceTests: XCTestCase {
         }
     }
 
-    func testNoLoginIsAskedForWithNothingToDownloadOrTheLooseCopiesKept() async throws {
+    func testNoLoginIsAskedForWithNothingToDownload() async throws {
         let service = makeService(makeDownloader(isLoggedIn: false))
         let account = try makeAccount(saved: false)
         await account.restore()
-        var waiting = await service.waitingForLogin(account: account)
-        XCTAssertNil(waiting)
-        try makeBundle("1000000001")
-        defaults.set(true, forKey: UnpackedBundleRestoreService.keepsLooseCopiesKey)
-        waiting = await service.waitingForLogin(account: account)
+        let waiting = await service.waitingForLogin(account: account)
         XCTAssertNil(waiting)
     }
 }

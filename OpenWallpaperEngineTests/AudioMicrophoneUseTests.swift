@@ -156,9 +156,13 @@ final class AudioMicrophoneUseTests: XCTestCase {
                 let output = try Self.callbackBuffers(frames: frames)
                 let expected = try Self.callbackBuffers(frames: frames)
                 defer { Self.release(output); Self.release(expected) }
-                // The first callback may set up the converter's state.
+                // The first callback may set up the converter's state. Unoptimized builds allocate a
+                // coroutine frame per step of every unspecialized `Range` loop, so only an optimized
+                // build (CI's, and what ships) can show the callback allocates nothing.
                 let allocations: Int = AllocationCounter.count { renderer.fill(output.unsafeMutablePointer) }
-                if index > 0 { XCTAssertEqual(allocations, 0, "callback \(index) of \(frames) frames at \(rate) Hz allocated") }
+                if index > 0, !_isDebugAssertConfiguration() {
+                    XCTAssertEqual(allocations, 0, "callback \(index) of \(frames) frames at \(rate) Hz allocated")
+                }
                 reference.fill(expected.unsafeMutablePointer)
                 for channel in 0..<2 {
                     let got = UnsafeBufferPointer(start: output[channel].mData!.assumingMemoryBound(to: Float.self), count: frames)
