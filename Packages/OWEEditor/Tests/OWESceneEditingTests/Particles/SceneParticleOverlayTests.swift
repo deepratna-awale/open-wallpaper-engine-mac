@@ -106,7 +106,7 @@ final class SceneParticleOverlayTests: XCTestCase {
         let folder = try LocalWallpaperWriter().save(.init(directory: source, sceneFile: "scene.json"),
                                                      scene: try overlay.applied(to: sceneData), title: "Rain (Edited)",
                                                      into: library, additionalFiles: files)
-        let written = try Data(contentsOf: folder.appending(path: "particles/editor/particle_system.json"))
+        let written = try Fixtures.packaged("particles/editor/particle_system.json", in: folder)
         XCTAssertEqual(try ParticleDefinition(data: written), .template)
         XCTAssertThrowsError(try LocalWallpaperWriter().save(.init(directory: source, sceneFile: "scene.json"),
                                                              scene: sceneData, title: "x", into: library,

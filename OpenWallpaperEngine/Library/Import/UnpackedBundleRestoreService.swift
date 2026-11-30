@@ -2,8 +2,7 @@ import Combine
 import Foundation
 
 /// When the wallpapers an earlier version unpacked get their package back (`UnpackedBundleRestorer`):
-/// a while after launch, and again when a Steam login it lacked becomes available. The user can keep
-/// the loose copies instead of downloading the packages (`keepsLooseCopiesKey`).
+/// a while after launch, and again when a Steam login it lacked becomes available.
 @MainActor
 final class UnpackedBundleRestoreService {
     typealias Found = (bundle: UnpackedBundle, packageOnDisk: URL?)
@@ -15,12 +14,7 @@ final class UnpackedBundleRestoreService {
         let bytes: Int64
     }
 
-    /// Whether wallpapers unpacked earlier keep playing from their loose files instead of being
-    /// downloaded again.
-    nonisolated static let keepsLooseCopiesKey = "KeepsUnpackedWallpapers"
-
     private let restorer: UnpackedBundleRestorer
-    private let defaults: UserDefaults
     private let launchDelay: TimeInterval
     private let scan: @Sendable () -> [Found]
     /// What the scan at launch found, until its run.
@@ -28,23 +22,18 @@ final class UnpackedBundleRestoreService {
     private var loginCancellable: AnyCancellable?
 
     init(downloader: UnpackedBundleDownloading, loginSucceeded: AnyPublisher<Void, Never>,
-         defaults: UserDefaults = .app, launchDelay: TimeInterval = 30,
+         launchDelay: TimeInterval = 30,
          isShown: @escaping (URL) -> Bool,
          finish: @escaping @Sendable (UnpackedBundle, URL) -> Void = UnpackedBundleRestorer.finishInBackground,
          scan: @escaping @Sendable () -> [Found] = { UnpackedBundle.scanWithPackages(storage: FileManager.default.wallpapersDirectory) }) {
-        self.defaults = defaults
         self.launchDelay = launchDelay
         self.scan = scan
-        restorer = UnpackedBundleRestorer(
-            downloader: downloader, isShown: isShown,
-            mayDownload: { !defaults.bool(forKey: Self.keepsLooseCopiesKey) }, finish: finish)
+        restorer = UnpackedBundleRestorer(downloader: downloader, isShown: isShown, finish: finish)
         // The run at launch finds the login restored then by itself.
         loginCancellable = loginSucceeded
             .receive(on: DispatchQueue.main)
             .sink { [weak self] in MainActor.assumeIsolated { self?.resume() } }
     }
-
-    private var keepsLooseCopies: Bool { defaults.bool(forKey: Self.keepsLooseCopiesKey) }
 
     /// At launch: looks for unpacked wallpapers and restores them after the delay, so the Steam
     /// login restored at launch has had its turn.
@@ -64,7 +53,7 @@ final class UnpackedBundleRestoreService {
         }
     }
 
-    /// The user logged in, or no longer keeps the loose copies: what waits starts at once.
+    /// The user logged in: what waits starts at once.
     func startDownloads() {
         if launchBundles != nil { runAtLaunch() } else { resume() }
     }
@@ -74,9 +63,8 @@ final class UnpackedBundleRestoreService {
     }
 
     /// What waits for a Steam login, once the login saved has been tried: nil with a login that
-    /// works (or that only lacks the network), with nothing to download, or with the loose copies kept.
+    /// works (or that only lacks the network), or with nothing to download.
     func waitingForLogin(account: SteamAccount) async -> Waiting? {
-        guard !keepsLooseCopies else { return nil }
         await account.waitUntilRestored()
         guard account.status == .signedOut else { return nil }
         let scan = scan

@@ -1,7 +1,12 @@
+import CoreGraphics
+import ImageIO
+import UniformTypeIdentifiers
+import WEFormat
 import XCTest
 @testable import OWESceneEditing
 
-/// Save as New Wallpaper: a new folder with the edits baked in; the source untouched.
+/// Save as New Wallpaper: a new folder with the edits baked in, packed as WE publishes a scene;
+/// the source untouched.
 final class LocalWallpaperWriterTests: XCTestCase {
     private var root: URL!
     private var source: URL!
@@ -38,12 +43,20 @@ final class LocalWallpaperWriterTests: XCTestCase {
         return files
     }
 
+    /// The files of the copy's `scene.pkg`.
+    private func package(_ folder: URL) throws -> [String: Data] {
+        let read = try WEPackage.read(Data(contentsOf: folder.appending(path: "scene.pkg")))
+        XCTAssertEqual(read.magic, WEPackage.sceneMagic)
+        return read.files
+    }
+
     func testALinkedWallpaperFolderIsCopied() throws {
         let linked = root.appending(path: "linked", directoryHint: .notDirectory)
         try FileManager.default.createSymbolicLink(at: linked, withDestinationURL: source)
         let folder = try LocalWallpaperWriter().save(.init(directory: linked, sceneFile: "scene.json"), scene: Fixtures.sceneData,
                                                      title: "Linked", into: library)
-        XCTAssertEqual(Set(try snapshot(folder).keys), ["project.json", "scene.json", "preview.jpg", "materials/rain.tex"])
+        XCTAssertEqual(Set(try snapshot(folder).keys), ["project.json", "preview.jpg", "scene.pkg"])
+        XCTAssertEqual(Set(try package(folder).keys), ["scene.json", "materials/rain.tex"])
     }
 
     func testAThumbnailReplacesTheSourcesPreviewInTheCopyOnly() throws {
@@ -81,9 +94,11 @@ final class LocalWallpaperWriterTests: XCTestCase {
         XCTAssertEqual(folder.lastPathComponent, "Rainy City (Edited)")
         XCTAssertEqual(try snapshot(source), before, "the installed wallpaper is never modified")
         let written = try snapshot(folder)
-        XCTAssertEqual(Set(written.keys), ["project.json", "scene.json", "preview.jpg", "materials/rain.tex"],
-                       "hidden folders and symbolic links stay behind")
-        XCTAssertEqual((try Fixtures.object(10, in: written["scene.json"]!)["alpha"] as? NSNumber)?.doubleValue, 0.25)
+        XCTAssertEqual(Set(written.keys), ["project.json", "preview.jpg", "scene.pkg"],
+                       "project.json and the preview beside the package, as WE publishes a scene")
+        let packed = try package(folder)
+        XCTAssertEqual(Set(packed.keys), ["scene.json", "materials/rain.tex"], "hidden folders and symbolic links stay behind")
+        XCTAssertEqual((try Fixtures.object(10, in: packed["scene.json"]!)["alpha"] as? NSNumber)?.doubleValue, 0.25)
         let project = try JSONSerialization.jsonObject(with: written["project.json"]!) as! [String: Any]
         XCTAssertEqual(project["title"] as? String, "Rainy City (Edited)")
         XCTAssertNil(project["workshopid"], "the copy is a local wallpaper with its own identity")
@@ -91,20 +106,46 @@ final class LocalWallpaperWriterTests: XCTestCase {
         XCTAssertEqual(project["file"] as? String, "scene.json")
         XCTAssertFalse(try FileManager.default.contentsOfDirectory(atPath: library.path).contains { $0.hasPrefix(".owe-editor-") },
                        "no staging folder is left")
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path).sorted(),
+                       ["preview.jpg", "project.json", "scene.pkg"], "no scratch files are left")
     }
 
-    func testAPackedSceneIsWrittenLoose() throws {
+    func testAPackedScenesFilesGoIntoTheCopysPackage() throws {
         try Data("pkg".utf8).write(to: source.appending(path: "scene.pkg"))
         let files = ["scene.json": Fixtures.sceneData, "materials/rain.tex": Data("packed".utf8),
                      "models/bg.json": Data("{}".utf8)]
         let folder = try LocalWallpaperWriter().save(.init(directory: source, sceneFile: "scene.json", packageFiles: files,
                                                            packageName: "scene.pkg"),
                                                      scene: Data("{\"objects\":[]}".utf8), title: "Packed", into: library)
-        let written = try snapshot(folder)
-        XCTAssertNil(written["scene.pkg"], "the package is left out: the loader would prefer it to the edited scene")
-        XCTAssertEqual(written["materials/rain.tex"], Data("packed".utf8), "the package's files win, as the loader reads them")
-        XCTAssertEqual(written["models/bg.json"], Data("{}".utf8))
-        XCTAssertEqual(written["scene.json"], Data("{\"objects\":[]}".utf8))
+        let packed = try package(folder)
+        XCTAssertEqual(packed["materials/rain.tex"], Data("packed".utf8), "the package's files win, as the loader reads them")
+        XCTAssertEqual(packed["models/bg.json"], Data("{}".utf8))
+        XCTAssertEqual(packed["scene.json"], Data("{\"objects\":[]}".utf8), "the edited scene, not the source package's")
+    }
+
+    /// WE reads textures only from `.tex` files: the editor's PNG and JPEG textures are written as
+    /// one; other files go in as they are.
+    func testPictureTexturesArePackedAsTex() throws {
+        let context = try XCTUnwrap(CGContext(data: nil, width: 4, height: 2, bitsPerComponent: 8, bytesPerRow: 0,
+                                              space: CGColorSpaceCreateDeviceRGB(),
+                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        let png = NSMutableData()
+        let destination = try XCTUnwrap(CGImageDestinationCreateWithData(png, UTType.png.identifier as CFString, 1, nil))
+        CGImageDestinationAddImage(destination, try XCTUnwrap(context.makeImage()), nil)
+        XCTAssertTrue(CGImageDestinationFinalize(destination))
+        let assets = root.appending(path: "assets")
+        try FileManager.default.createDirectory(at: assets.appending(path: "materials/editor"), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: assets.appending(path: "sounds"), withIntermediateDirectories: true)
+        try (png as Data).write(to: assets.appending(path: "materials/editor/logo-1.png"))
+        try (png as Data).write(to: assets.appending(path: "sounds/cover.png"))
+        let encoder = TextureImportTests.RecordingEncoder()
+        let folder = try LocalWallpaperWriter().save(.init(directory: source, sceneFile: "scene.json", assetsDirectory: assets),
+                                                     scene: Fixtures.sceneData, title: "Logo", into: library, encoder: encoder)
+        let packed = try package(folder)
+        XCTAssertEqual(packed["materials/editor/logo-1.tex"], Data("tex 4x2 rgba8888".utf8))
+        XCTAssertNil(packed["materials/editor/logo-1.png"])
+        XCTAssertEqual(packed["sounds/cover.png"], png as Data, "not a texture")
+        XCTAssertEqual(encoder.textures.map { $0.options }, [TextureImportOptions()], "WE's default import options")
     }
 
     func testFolderNamesAreUniqueAndSafe() throws {

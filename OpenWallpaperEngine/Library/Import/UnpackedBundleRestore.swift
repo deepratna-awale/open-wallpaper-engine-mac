@@ -1,5 +1,4 @@
 import Foundation
-import OWESceneEditing
 
 /// A wallpaper an earlier version unpacked: its `.pkg` was extracted into loose files, listed in
 /// `.owe-bundle.json`, and moved into `.owe-source/` (or deleted). Scenes now play from their
@@ -34,11 +33,10 @@ struct UnpackedBundle: Equatable, Sendable {
     /// The original package an earlier version kept.
     var archivedURL: URL { directory.appending(path: Self.sourceFolderName).appending(path: packageName) }
 
-    /// The unpacked wallpapers in `storage`, in folder-name order, but those with edits
-    /// (`hasEdits`), which keep their loose copy as it is. Reads each folder's manifest and
-    /// project; call off the main thread.
-    static func scan(storage: URL, fileManager: FileManager = .default,
-                     hasEdits: (URL) -> Bool = { UnpackedBundle.hasEditorEdits($0) }) -> [UnpackedBundle] {
+    /// The unpacked wallpapers in `storage`, in folder-name order. Edits (Wallpaper Editor overlays,
+    /// Scene Edit's object edits) are kept outside the folder and apply over the package as they did
+    /// over the loose files. Reads each folder's manifest and project; call off the main thread.
+    static func scan(storage: URL, fileManager: FileManager = .default) -> [UnpackedBundle] {
         guard let entries = OWELog.attempt(.importer, "Unpacked wallpapers: listing \(storage.path(percentEncoded: false))",
                                            quietIfMissing: true, {
             try fileManager.contentsOfDirectory(at: storage, includingPropertiesForKeys: [.isDirectoryKey],
@@ -47,27 +45,6 @@ struct UnpackedBundle: Equatable, Sendable {
         return entries
             .sorted { $0.lastPathComponent < $1.lastPathComponent }
             .compactMap { bundle(at: $0, fileManager: fileManager) }
-            .filter { bundle in
-                guard hasEdits(bundle.directory) else { return true }
-                OWELog.info(.importer, "Unpacked wallpapers: \(bundle.directory.lastPathComponent) has editor or Scene Edit edits; its loose copy stays as it is")
-                return false
-            }
-    }
-
-    /// Whether the wallpaper in `directory` has edits: a Wallpaper Editor overlay or draft, or
-    /// Scene Edit / Export's object edits in its stored properties (any display's).
-    static func hasEditorEdits(_ directory: URL, defaults: UserDefaults = .app,
-                               overlays: SceneEditOverlayStore = SceneEditOverlayFiles.defaultStore) -> Bool {
-        let identity = WallpaperSettingsIdentity.resolve(directory: directory, defaults: defaults)
-        if FileManager.default.fileExists(atPath: overlays.fileURL(for: identity.rawValue).path(percentEncoded: false))
-            || SceneEditDraftStore(saved: overlays).hasDraft(for: identity.rawValue) {
-            return true
-        }
-        let key = identity.key(.userProperties)
-        return defaults.dictionaryRepresentation().contains { name, value in
-            guard name == key || name.hasPrefix(key + ".") else { return false }
-            return (value as? [String: Any])?.keys.contains { $0.hasPrefix("_owe_scene_object_") } ?? false
-        }
     }
 
     /// What `scan` finds in `storage`, each with the package already on disk for it, if any.
@@ -246,13 +223,11 @@ extension WorkshopDownloadService: UnpackedBundleDownloading {
 /// package is in hand and holds the scene, and never while the wallpaper is shown: that one waits
 /// until it isn't. Whatever can't be done (no Steam login, a local import, an item gone from the
 /// Workshop, a failed download) keeps its loose copy and is tried again on a later launch; what
-/// only lacked the login, as soon as there is one, and what the user kept from downloading, once they
-/// let it (`resumeDownloads`).
+/// only lacked the login, as soon as there is one (`resumeDownloads`).
 @MainActor
 final class UnpackedBundleRestorer {
     private let downloader: UnpackedBundleDownloading
     private let isShown: (URL) -> Bool
-    private let mayDownload: () -> Bool
     /// Finishes a bundle whose package is in hand; runs off the main thread.
     private let finish: @Sendable (UnpackedBundle, URL) -> Void
     private var queue: [UnpackedBundle] = []
@@ -260,18 +235,16 @@ final class UnpackedBundleRestorer {
     private(set) var pending: [(bundle: UnpackedBundle, package: URL)] = []
     /// Bundles left as they are this launch.
     private(set) var skipped: [UnpackedBundle] = []
-    /// Whether bundles were skipped because there was no Steam login, or the user keeps them.
+    /// Whether bundles were skipped because there was no Steam login.
     private(set) var hasDeferredDownloads = false
     private var isRunning = false
     private var onFinished: (() -> Void)?
 
     init(downloader: UnpackedBundleDownloading,
          isShown: @escaping (URL) -> Bool,
-         mayDownload: @escaping () -> Bool = { true },
          finish: @escaping @Sendable (UnpackedBundle, URL) -> Void = UnpackedBundleRestorer.finishInBackground) {
         self.downloader = downloader
         self.isShown = isShown
-        self.mayDownload = mayDownload
         self.finish = finish
     }
 
@@ -300,12 +273,12 @@ final class UnpackedBundleRestorer {
         next()
     }
 
-    /// Call when a Steam login becomes available, or the user lets the downloads run: if an earlier
-    /// run skipped bundles for want of either, runs again over what `scan` (off the main thread) finds now, since wallpapers may have
+    /// Call when a Steam login becomes available: if an earlier run skipped bundles for want of
+    /// one, runs again over what `scan` (off the main thread) finds now, since wallpapers may have
     /// been edited, updated or deleted meanwhile.
     func resumeDownloads(scan: @escaping @Sendable () -> [(bundle: UnpackedBundle, packageOnDisk: URL?)],
                              onFinished: (() -> Void)? = nil) {
-        guard hasDeferredDownloads, !isRunning, downloader.isLoggedIn, mayDownload() else { return }
+        guard hasDeferredDownloads, !isRunning, downloader.isLoggedIn else { return }
         hasDeferredDownloads = false
         isRunning = true
         self.onFinished = onFinished
@@ -337,9 +310,9 @@ final class UnpackedBundleRestorer {
 
     private func next() {
         guard !queue.isEmpty else { return done() }
-        // Also partway through: Steam can end the login, and the user keep the rest, meanwhile.
-        guard downloader.isLoggedIn, mayDownload() else {
-            OWELog.info(.importer, "Unpacked wallpapers: \(mayDownload() ? "no Steam login" : "not downloading them again, by choice"); \(queue.count) wallpaper(s) keep their loose copy")
+        // Also partway through: Steam can end the login meanwhile.
+        guard downloader.isLoggedIn else {
+            OWELog.info(.importer, "Unpacked wallpapers: no Steam login; \(queue.count) wallpaper(s) keep their loose copy")
             skipped += queue
             queue = []
             downloader.packagesWaiting([])

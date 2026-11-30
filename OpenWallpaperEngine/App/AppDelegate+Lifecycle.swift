@@ -48,6 +48,7 @@ extension AppDelegate {
         problemReporter.showPendingNotice(offeredElsewhere: safeRestart.hasPendingNotice)
         updater.willRelaunch = { [unowned self] in
             self.captureUpdateRelaunchState().save(to: .app)
+            self.theming.quitsToRelaunchForUpdate()
             // Sparkle quits next; a sheet would stop that.
             AppTermination.shared.armDeadline()
         }

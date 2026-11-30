@@ -244,7 +244,7 @@ final class UserPropertyAuthoringTests: XCTestCase {
         let root2 = try XCTUnwrap(JSONSerialization.jsonObject(with: project) as? [String: Any])
         XCTAssertEqual(root2["title"] as? String, "Rain (Edited)")
         XCTAssertNil(root2["workshopid"])
-        let scene = try Data(contentsOf: folder.appending(path: "scene.json"))
+        let scene = try Fixtures.packaged("scene.json", in: folder)
         let alpha = try XCTUnwrap(try Fixtures.object(13, in: scene)["alpha"] as? [String: Any])
         XCTAssertEqual(alpha["user"] as? String, "logoopacity")
     }

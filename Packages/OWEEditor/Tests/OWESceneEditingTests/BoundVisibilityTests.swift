@@ -108,7 +108,7 @@ final class BoundVisibilityTests: XCTestCase {
         let folder = try LocalWallpaperWriter().save(.init(directory: source, sceneFile: "scene.json"),
                                                      scene: try session.overlay.applied(to: Self.sceneData),
                                                      title: "Clocks (Edited)", into: root.appending(path: "Library"))
-        let written = try Data(contentsOf: folder.appending(path: "scene.json"))
+        let written = try Fixtures.packaged("scene.json", in: folder)
         XCTAssertEqual(try Fixtures.object(1, in: written)["visible"] as? Bool, false)
         XCTAssertNotNil(try Fixtures.object(2, in: written)["visible"] as? [String: Any], "untouched layers keep their binding")
     }

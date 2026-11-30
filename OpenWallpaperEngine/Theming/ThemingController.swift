@@ -104,13 +104,22 @@ final class ThemingController: ObservableObject {
         ]
     }
 
-    /// On quit: the originals go back when the user chose "Restore on quit".
+    /// The app quits only to relaunch as an update: "Restore on quit" doesn't apply, since the
+    /// relaunched app would write the same colours again and restart the Dock a second time.
+    private var relaunchesForUpdate = false
+
+    func quitsToRelaunchForUpdate() {
+        relaunchesForUpdate = true
+    }
+
+    /// On quit: the originals go back when the user chose "Restore on quit", unless the app
+    /// relaunches for an update.
     func stop() {
         pending?.cancel()
         cancellables = []
         observers.forEach(NotificationCenter.default.removeObserver)
         observers = []
-        applier.endSession(restoring: settings.restoresOnQuit)
+        applier.endSession(restoring: settings.restoresOnQuit && !relaunchesForUpdate)
         appTint = nil
         // A restore on quit, or a settle still pending, shows in the Dock now.
         if settings.restartsDockAutomatically { dock.settle() }
