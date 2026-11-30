@@ -102,6 +102,11 @@ final class VideoFileSource: Sendable {
     /// the whole file, as before.
     func makeLoopAssets() async -> LoopAssets {
         let source = makeAsset()
+        // A composition of an asset read through the resource loader (in memory, repaired, or a
+        // scene's video texture) plays nothing: its video mentor fails to read the custom URL
+        // (FigCustomURLHandling -17383), so the picture stays black and the sound silent. Those
+        // play the whole file in both loops.
+        guard loader == nil else { return LoopAssets(picture: source, soundtrack: makeAsset()) }
         do {
             guard let video = try await source.loadTracks(withMediaType: .video).first else {
                 return LoopAssets(picture: source, soundtrack: makeAsset())
