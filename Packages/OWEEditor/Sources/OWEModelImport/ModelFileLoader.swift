@@ -118,6 +118,8 @@ public enum ModelFileLoader {
 
 /// One pass over a loaded scene.
 private struct Reader {
+    /// An animation's frames at most: an hour at 60 fps.
+    static let maximumFrames = 216_000
     let scene: ufbx_scene
     /// ufbx node (by typed id) → our node index (parents first, from the root).
     var nodeIndex: [UInt32: Int] = [:]
@@ -436,7 +438,9 @@ private struct Reader {
         for index in 0..<scene.anim_stacks.count {
             guard let stack = scene.anim_stacks.data[index]?.pointee, let anim = stack.anim else { continue }
             let duration = max(stack.time_end - stack.time_begin, 0)
-            let frames = max(Int(duration * Double(fps)), 1)
+            // `Int(_:)` stops the process on a NaN or huge stack time from a damaged file.
+            let length = duration * Double(fps)
+            let frames = length.isFinite ? Int(min(max(length, 1), Double(Self.maximumFrames))) : 1
             let layer: UnsafeMutablePointer<ufbx_anim_layer>? = stack.layers.count > 0 ? stack.layers.data[0] : nil
             var samples: [[PuppetTransform]] = []
             samples.reserveCapacity(nodes.count)

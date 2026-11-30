@@ -1,5 +1,6 @@
 import AppKit
 import Metal
+import WEFormat
 
 /// WE's user colour correction (docs/lighting-plan.md §2.6 step 6): the wallpaper's "Image
 /// filter" and colour options run WE's `materials/util/ccsimple.json` on the finished frame,
@@ -72,7 +73,7 @@ final class SceneColorCorrection {
         if variant.filter { combos["LUT"] = 1 }
         var pass: [String: Any] = ["combos": combos]
         if variant.filter { pass["textures"] = [NSNull(), Self.plannedLUT] }
-        let json = try JSONSerialization.data(withJSONObject: ["file": Self.effectFile, "passes": [pass]])
+        let json = try CheckedJSONSerialization.data(withJSONObject: ["file": Self.effectFile, "passes": [pass]])
         let plan = try builder.build(try JSONDecoder().decode(WEObjectEffect.self, from: json))
         guard plan.passes.count == 1, plan.passes[0].variant != nil else {
             throw SceneEffectPlanError.missing("ccsimple's shader")

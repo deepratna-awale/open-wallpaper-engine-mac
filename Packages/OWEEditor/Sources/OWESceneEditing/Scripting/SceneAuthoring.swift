@@ -1,4 +1,5 @@
 import Foundation
+import WEFormat
 
 /// The editor's authoring of a wallpaper, kept in its overlay (`SceneEditOverlay.authoring`) like
 /// every other edit: scripts attached to fields and user-property bindings (applied to scene.json
@@ -98,6 +99,6 @@ public struct SceneAuthoring: Codable, Hashable, Sendable {
             throw SceneEditOverlayError.notAScene
         }
         applyProperties(to: &project)
-        return try JSONSerialization.data(withJSONObject: project, options: [.prettyPrinted, .sortedKeys])
+        return try CheckedJSONSerialization.data(withJSONObject: project, options: [.prettyPrinted, .sortedKeys])
     }
 }

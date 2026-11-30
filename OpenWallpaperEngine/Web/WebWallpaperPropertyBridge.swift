@@ -1,4 +1,5 @@
 import Foundation
+import WEFormat
 
 extension Notification.Name {
     /// Posted by the sidebar when a user property changes. `object` is the wallpaper directory
@@ -73,13 +74,18 @@ enum WebWallpaperPropertyBridge {
         case "bool":
             return value.lowercased() == "true" || value == "1"
         case "slider":
-            return Double(value).map { $0.rounded() == $0 && abs($0) < 1e15 ? NSNumber(value: Int64($0)) : NSNumber(value: $0) } ?? value
+            return number(value).map { $0.rounded() == $0 && abs($0) < 1e15 ? NSNumber(value: Int64($0)) : NSNumber(value: $0) } ?? value
         case "file", "directory":
             // WE's pages prefix `file:///`; its paths start with the drive, these with no slash.
             return WebDirectoryProperty.pagePath(value)
         default:
             return value
         }
+    }
+
+    /// `Double(_:)` also reads "nan", "inf" and "1e999", which JSON can't carry; those stay strings.
+    private static func number(_ value: String) -> Double? {
+        Double(value).flatMap { $0.isFinite ? $0 : nil }
     }
 
     /// The JSON value of `value` for `property`: a combo's value keeps its option's authored type
@@ -90,9 +96,9 @@ enum WebWallpaperPropertyBridge {
         }
         switch kind {
         case .integer:
-            return Int64(value).map { NSNumber(value: $0) } ?? Double(value).map { NSNumber(value: $0) } ?? value
+            return Int64(value).map { NSNumber(value: $0) } ?? number(value).map { NSNumber(value: $0) } ?? value
         case .number:
-            return Double(value).map { NSNumber(value: $0) } ?? value
+            return number(value).map { NSNumber(value: $0) } ?? value
         case .bool:
             return value.lowercased() == "true" || value == "1"
         case .string:
@@ -125,7 +131,7 @@ enum WebWallpaperPropertyBridge {
     /// already had the full set (a listener assigned later gets the merged full set instead).
     static func applyUserPropertiesScript(_ payload: [String: Any], full: Bool = false) -> String? {
         guard !payload.isEmpty,
-              let data = try? JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys]),
+              let data = try? CheckedJSONSerialization.data(withJSONObject: payload, options: [.sortedKeys]),
               let json = String(data: data, encoding: .utf8) else { return nil }
         let function = full ? "__oweSetUserProperties" : "__oweApplyUserProperties"
         return "window.\(function)&&window.\(function)(\(json));"
@@ -231,7 +237,8 @@ enum WebWallpaperPropertyBridge {
     /// 128 values: 64 left then 64 right, each clamped to 0…1.
     static func audioArray(left: [Float], right: [Float]) -> [Float] {
         func band(_ values: [Float]) -> [Float] {
-            (0..<64).map { index in index < values.count ? min(max(values[index], 0), 1) : 0 }
+            // NaN fails both comparisons and would reach the page as `nan`, a JavaScript error.
+            (0..<64).map { index in index < values.count && values[index] > 0 ? min(values[index], 1) : 0 }
         }
         return band(left) + band(right)
     }
