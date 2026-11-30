@@ -1,5 +1,6 @@
 import Foundation
 import simd
+import WEFormat
 
 /// The configuration beside an imported model's source (`models/<name>/<name>.json` next to
 /// `<name>.fbx` or `.obj`), which WE's resource compiler reads with the source to write the
@@ -399,7 +400,7 @@ public struct ModelImportConfig: Sendable, Equatable {
     /// The configuration as WE's files write JSON (tab-indented by WE; sorted keys here so the
     /// same edits always write the same bytes).
     public func jsonData() throws -> Data {
-        try JSONSerialization.data(withJSONObject: SceneJSONValue.object(object).any, options: [.prettyPrinted, .sortedKeys])
+        try CheckedJSONSerialization.data(withJSONObject: SceneJSONValue.object(object).any, options: [.prettyPrinted, .sortedKeys])
     }
 
     static func vector(_ value: SceneJSONValue?) -> SIMD3<Float>? {

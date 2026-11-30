@@ -154,7 +154,7 @@ enum DesktopWindowLayout {
 
     /// Probes along the longer side of a display's visible area ("Check for see-through windows",
     /// `SeeThroughProbes`).
-    static let probeSamples = 24
+    static let probeSamples = 12
     /// A probe this close to a window's edge doesn't count for it: under a rounded corner or a
     /// window's shadow, the window server reports the desktop as showing.
     static let probeInset: CGFloat = 16

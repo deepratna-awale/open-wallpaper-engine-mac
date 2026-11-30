@@ -90,6 +90,35 @@ final class MediaSessionTests: XCTestCase {
                        .stopped)
     }
 
+    func testNonFiniteNowPlayingNumbersGiveNoTimelineOrAFinitePosition() {
+        let now = Date(timeIntervalSinceReferenceDate: 1000)
+        let info: [String: Any] = [
+            MediaRemote.Key.title: "Stream", MediaRemote.Key.duration: Double.infinity, MediaRemote.Key.elapsedTime: 12.0,
+            MediaRemote.Key.timestamp: now.addingTimeInterval(-3), MediaRemote.Key.playbackRate: 1.0,
+        ]
+        let live = MacMediaSessionSource.state(from: info, isPlaying: true, enabled: true, now: now, artwork: nil)
+        XCTAssertEqual(live.timeline, .init(), "an infinite duration is no timeline")
+        XCTAssertEqual(live.properties.title, "Stream", "the metadata still comes through")
+        XCTAssertTrue(live.initialChanges.allSatisfy { if case .timeline = $0 { false } else { true } })
+
+        var nanDuration = info
+        nanDuration[MediaRemote.Key.duration] = Double.nan
+        XCTAssertEqual(MacMediaSessionSource.state(from: nanDuration, isPlaying: true, enabled: true, now: now,
+                                                   artwork: nil).timeline, .init())
+
+        var badPosition = info
+        badPosition[MediaRemote.Key.duration] = 200.0
+        badPosition[MediaRemote.Key.elapsedTime] = Double.nan
+        badPosition[MediaRemote.Key.playbackRate] = Double.nan
+        let state = MacMediaSessionSource.state(from: badPosition, isPlaying: true, enabled: true, now: now, artwork: nil)
+        XCTAssertEqual(state.timeline, .init(position: 3, duration: 200), "NaN elapsed is 0 and a NaN rate is 1")
+
+        badPosition[MediaRemote.Key.elapsedTime] = 12.0
+        badPosition[MediaRemote.Key.playbackRate] = Double.infinity
+        XCTAssertEqual(MacMediaSessionSource.state(from: badPosition, isPlaying: true, enabled: true, now: now,
+                                                   artwork: nil).timeline, .init(position: 15, duration: 200))
+    }
+
     // MARK: - Artwork palette
 
     /// An image of horizontal stripes, `rows` rows of each colour.

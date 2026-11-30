@@ -1,4 +1,5 @@
 import Foundation
+import WEFormat
 
 /// The particle editor's part of the overlay (`SceneEditOverlay.particles`): the particle systems
 /// it added to the scene or deleted from it, and the JSON documents it wrote (particle definitions
@@ -54,7 +55,7 @@ public struct SceneParticleOverlay: Codable, Hashable, Sendable {
         var files: [String: Data] = [:]
         for (path, document) in assets {
             // Values read from JSON always write back as JSON.
-            if let data = try? JSONSerialization.data(withJSONObject: document.any, options: [.fragmentsAllowed]) {
+            if let data = try? CheckedJSONSerialization.data(withJSONObject: document.any, options: [.fragmentsAllowed]) {
                 files[path] = data
             }
         }

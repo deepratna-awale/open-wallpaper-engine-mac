@@ -1,4 +1,5 @@
 import Foundation
+import WEFormat
 
 /// Finds every SceneScript attachment site of a scene document (`scene.json`, or an editor asset
 /// pack's `assets.json`) and builds what the runtime needs for it (docs/scenescript-plan.md WP8):
@@ -180,7 +181,7 @@ struct SceneScriptSiteBuilder {
             }
         }
         do {
-            let data = try JSONSerialization.data(withJSONObject: resolved, options: [.sortedKeys, .fragmentsAllowed])
+            let data = try CheckedJSONSerialization.data(withJSONObject: resolved, options: [.sortedKeys, .fragmentsAllowed])
             return String(decoding: data, as: UTF8.self)
         } catch {
             OWELog.error(.script, "\(wallpaperID): scriptproperties \(entries.keys.sorted()) can't be encoded: \(error)")

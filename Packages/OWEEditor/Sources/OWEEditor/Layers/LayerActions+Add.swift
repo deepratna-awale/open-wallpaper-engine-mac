@@ -1,5 +1,6 @@
 import Foundation
 import OWESceneEditing
+import WEFormat
 
 /// The layers of WE's Add Asset dialog beyond images, text and sounds: models, lights, cameras,
 /// the Full Composition Layer, the Solid Placeholder and the presets that add other layers.
@@ -50,7 +51,7 @@ extension LayerActions {
     func addSolidPlaceholder() {
         guard let store = services.assetStore else { return }
         do {
-            let data = try JSONSerialization.data(withJSONObject: SceneLayerFactory.solidPlaceholderModel,
+            let data = try CheckedJSONSerialization.data(withJSONObject: SceneLayerFactory.solidPlaceholderModel,
                                                   options: [.prettyPrinted, .sortedKeys])
             let model = "models/solid_instance_model_\(EditorAssetStore.contentHash(data, bytes: 4)).json"
             try store.store(data, at: model)

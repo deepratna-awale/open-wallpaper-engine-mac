@@ -1,5 +1,6 @@
 import Foundation
 import OWESceneEditing
+import WEFormat
 
 /// Scene Edit / Export's Android Export mode, Dynamic: the mode's version of the wallpaper (its
 /// isolated store's values, `IsolatedSceneEditSession.values`) baked into the package's files, as
@@ -41,7 +42,7 @@ enum AndroidSceneBake {
             }
         }
         root["objects"] = objects
-        return try JSONSerialization.data(withJSONObject: root, options: [.sortedKeys])
+        return try CheckedJSONSerialization.data(withJSONObject: root, options: [.sortedKeys])
     }
 
     /// One effect's enabled state, constants and combos.

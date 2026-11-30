@@ -126,7 +126,7 @@ public struct NewWallpaperBuilder {
             var general = scene["general"] as? [String: Any] ?? [:]
             general["orthogonalprojection"] = ["width": sceneSize.width, "height": sceneSize.height]
             scene["general"] = general
-            try JSONSerialization.data(withJSONObject: scene, options: [.prettyPrinted, .sortedKeys])
+            try CheckedJSONSerialization.data(withJSONObject: scene, options: [.prettyPrinted, .sortedKeys])
                 .write(to: sceneURL, options: .atomic)
         }
         let projectURL = WEProjectFile.url(in: folder)
@@ -146,7 +146,7 @@ public struct NewWallpaperBuilder {
         }
         general["properties"] = properties
         project["general"] = general
-        try JSONSerialization.data(withJSONObject: project, options: [.prettyPrinted, .sortedKeys])
+        try CheckedJSONSerialization.data(withJSONObject: project, options: [.prettyPrinted, .sortedKeys])
             .write(to: projectURL, options: .atomic)
         if let previewImage { try writePreview(previewImage, in: folder) }
         return folder
@@ -276,7 +276,7 @@ public struct NewWallpaperBuilder {
     }
 
     private func writeJSON(_ object: [String: Any], _ path: String, in folder: URL) throws {
-        try write(try JSONSerialization.data(withJSONObject: object, options: [.prettyPrinted, .sortedKeys]), path, in: folder)
+        try write(try CheckedJSONSerialization.data(withJSONObject: object, options: [.prettyPrinted, .sortedKeys]), path, in: folder)
     }
 
     private func writePreview(_ image: CGImage, in folder: URL) throws {

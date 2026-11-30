@@ -138,7 +138,7 @@ public struct LocalWallpaperWriter {
         edit?(&project)
         project["title"] = title
         for key in Self.workshopKeys { project.removeValue(forKey: key) }
-        let written = try JSONSerialization.data(withJSONObject: project, options: [.prettyPrinted, .sortedKeys])
+        let written = try CheckedJSONSerialization.data(withJSONObject: project, options: [.prettyPrinted, .sortedKeys])
         try written.write(to: url, options: .atomic)
     }
 
@@ -153,7 +153,7 @@ public struct LocalWallpaperWriter {
         try thumbnail.data.write(to: folder.appending(path: thumbnail.fileName), options: .atomic)
         let previous = project["preview"] as? String
         project["preview"] = thumbnail.fileName
-        let written = try JSONSerialization.data(withJSONObject: project, options: [.prettyPrinted, .sortedKeys])
+        let written = try CheckedJSONSerialization.data(withJSONObject: project, options: [.prettyPrinted, .sortedKeys])
         try written.write(to: url, options: .atomic)
         if let previous, previous.lowercased() != thumbnail.fileName, WallpaperThumbnail.fileNames.contains(previous.lowercased()) {
             let old = folder.appending(path: previous)
@@ -169,7 +169,7 @@ public struct LocalWallpaperWriter {
         guard let data = fileManager.contents(atPath: url.path),
               var project = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw WriteError.noProject }
         edits.apply(to: &project)
-        let written = try JSONSerialization.data(withJSONObject: project, options: [.prettyPrinted, .sortedKeys])
+        let written = try CheckedJSONSerialization.data(withJSONObject: project, options: [.prettyPrinted, .sortedKeys])
         try written.write(to: url, options: .atomic)
     }
 

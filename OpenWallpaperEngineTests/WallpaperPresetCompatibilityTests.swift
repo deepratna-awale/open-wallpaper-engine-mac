@@ -66,6 +66,12 @@ final class WallpaperPresetCompatibilityTests: XCTestCase {
         XCTAssertEqual(WallpaperEngineShareJSON.values(from: decoded, definitions: definitions), expected)
     }
 
+    func testANonFiniteSliderTextIsWrittenAsAStringNotANumber() {
+        XCTAssertEqual(WallpaperEngineShareJSON.weValue("inf", type: "slider") as? String, "inf")
+        XCTAssertEqual(WallpaperEngineShareJSON.weValue("nan", type: "slider") as? String, "nan")
+        XCTAssertEqual((WallpaperEngineShareJSON.weValue("0.5", type: "slider") as? NSNumber)?.doubleValue, 0.5)
+    }
+
     func testShareJSONFromWEIsReadPlainOrAsItsCopiedBase64() throws {
         let definitions = try definitions()
         let text = #"{"rain": true, "speed": 1, "mode": 2, "tint": "0 0.5 1", "unknown": 3, "caption": 4}"#

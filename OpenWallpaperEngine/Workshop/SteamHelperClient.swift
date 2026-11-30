@@ -1,4 +1,5 @@
 import Foundation
+import WEFormat
 
 /// What the Steam helper says while a sign-in waits on the user.
 enum SteamSignInEvent: Equatable, Sendable {
@@ -176,7 +177,7 @@ actor SteamHelperClient {
         }
         do {
             let message = try JSONSerialization.jsonObject(with: line) as? [String: Any]
-            return try JSONSerialization.data(withJSONObject: ["response": message?["result"] ?? [String: Any]()])
+            return try CheckedJSONSerialization.data(withJSONObject: ["response": message?["result"] ?? [String: Any]()])
         } catch {
             throw SteamHelperError(code: .badResponse, message: "\(method): \(error)")
         }
