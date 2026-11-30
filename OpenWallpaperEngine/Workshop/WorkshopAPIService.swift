@@ -33,16 +33,25 @@ struct WorkshopItem: Identifiable, Codable, Sendable {
     }
 }
 
-// `lock` guards `metadata`.
+/// Every Workshop item a response listed, by id, kept in a file of its own: thousands of items
+/// make megabytes, over what the defaults domain may hold (4 MB), and every helper run copies that
+/// domain. `lock` guards `metadata`.
 final class WorkshopMetadataStore: @unchecked Sendable {
-    static let shared = WorkshopMetadataStore()
+    static let shared = WorkshopMetadataStore(file: AppStorageLocation.current.supportDirectory
+        .appending(path: "WorkshopMetadata.json", directoryHint: .notDirectory))
 
-    private let storageKey = "WorkshopMetadataById"
+    /// Where the items were kept before they moved to `file`; removed from the defaults.
+    static let legacyDefaultsKey = "WorkshopMetadataById"
+
+    let file: URL
     private var metadata: [String: WorkshopItem]
     private let lock = NSLock()
+    private let writes = DispatchQueue(label: "OWE.WorkshopMetadataStore", qos: .utility)
 
-    private init() {
-        guard let data = Self.storedData(forKey: storageKey),
+    init(file: URL, defaults: UserDefaults = .app) {
+        self.file = file
+        defaults.removeObject(forKey: Self.legacyDefaultsKey)
+        guard let data = try? Data(contentsOf: file),
               let saved = OWELog.attempt(.workshop, "Stored Workshop metadata", { try JSONDecoder().decode([String: WorkshopItem].self, from: data) }) else {
             metadata = [:]
             return
@@ -60,23 +69,27 @@ final class WorkshopMetadataStore: @unchecked Sendable {
         save([item])
     }
 
-    /// Saves a response's items with one write. The store holds thousands of items, so encoding
-    /// it once per item made every QueryFiles page take seconds.
+    /// Saves a response's items with one write, off the caller's thread. The store holds thousands
+    /// of items, so encoding it once per item made every QueryFiles page take seconds.
     func save(_ items: [WorkshopItem]) {
         guard !items.isEmpty else { return }
-        lock.lock()
-        defer { lock.unlock() }
-        for item in items {
-            metadata[item.id] = item
+        let snapshot: [String: WorkshopItem] = lock.withLock {
+            for item in items { metadata[item.id] = item }
+            return metadata
         }
-        if let data = OWELog.attempt(.workshop, "Saving Workshop metadata", { try JSONEncoder().encode(metadata) }) {
-            UserDefaults.app.set(data, forKey: storageKey)
+        let file = file
+        writes.async {
+            guard let data = OWELog.attempt(.workshop, "Saving Workshop metadata", { try JSONEncoder().encode(snapshot) }) else { return }
+            _ = OWELog.attempt(.workshop, "Writing \(file.lastPathComponent)") {
+                try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try data.write(to: file, options: .atomic)
+            }
         }
     }
 
-    private static func storedData(forKey key: String) -> Data? {
-        if let data = UserDefaults.app.data(forKey: key) { return data }
-        return UserDefaults.app.string(forKey: key)?.data(using: .utf8)
+    /// Waits for the writes queued so far (tests).
+    func flush() {
+        writes.sync {}
     }
 }
 

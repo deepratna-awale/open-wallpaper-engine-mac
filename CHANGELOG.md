@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Workshop details move out of the app's settings.** The details of every Workshop item the app had listed (about 5 MB after browsing a while) were kept in its settings, over macOS's 4 MB limit, so each settings save logged a system fault and every helper copied them. They're now kept in their own file; the details stored so far are dropped and fill in again as the Workshop lists items.
 - **Helpers no longer leave settings files behind.** Each helper run kept an empty settings file in ~/Library/Preferences (hundreds over time); they're now deleted when the helper ends, and the daily cache cleanup removes those left by helpers that quit early.
 
 ### Fixed
