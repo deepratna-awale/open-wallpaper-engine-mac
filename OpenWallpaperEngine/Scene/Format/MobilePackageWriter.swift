@@ -1,4 +1,5 @@
 import Foundation
+import WEFormat
 
 /// Writes WE's mobile package (`.mpkg`, WE's "Export .mpkg" for its Android app): the scene.pkg
 /// layout (`PKGParser`) with the magic `PKGM0014`, unencrypted.
@@ -62,20 +63,7 @@ enum MobilePackageWriter {
 
     /// The header and entry table for `entries` (already `ordered`) of `sizes` bytes each.
     static func header(paths: [String], sizes: [UInt64]) throws -> Data {
-        var header = Data()
-        func append(_ value: UInt32) { withUnsafeBytes(of: value.littleEndian) { header.append(contentsOf: $0) } }
-        append(UInt32(magic.utf8.count))
-        header.append(contentsOf: Array(magic.utf8))
-        append(UInt32(paths.count))
-        var offset: UInt64 = 0
-        for (path, size) in zip(paths, sizes) {
-            append(UInt32(path.utf8.count))
-            header.append(contentsOf: Array(path.utf8))
-            append(UInt32(offset))
-            append(UInt32(size))
-            offset += size
-        }
-        return header
+        WEPackage.header(magic: magic, paths: paths, sizes: sizes)
     }
 
     /// The whole package in memory (tests and small packages).
