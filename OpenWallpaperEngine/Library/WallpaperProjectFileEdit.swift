@@ -1,4 +1,5 @@
 import Foundation
+import WEFormat
 
 /// Edits a few top-level keys of a wallpaper's project.json in place. `WEProject` doesn't model
 /// everything the file holds (`general.properties`, editor and Workshop keys…), so re-encoding it
@@ -18,7 +19,7 @@ enum WallpaperProjectFileEdit {
         for (key, value) in values {
             project[key] = value
         }
-        try JSONSerialization.data(withJSONObject: project, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
+        try CheckedJSONSerialization.data(withJSONObject: project, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
             .write(to: url, options: .atomic)
     }
 

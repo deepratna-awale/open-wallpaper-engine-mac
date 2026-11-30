@@ -355,11 +355,17 @@ final class MacMediaSessionSource: MediaSessionSource, @unchecked Sendable {
         if let key = artwork?.key, let colors = artwork?.colors {
             state.thumbnail = .init(artwork: key, colors: colors, png: artwork?.png)
         }
-        let duration = (info[MediaRemote.Key.duration] as? NSNumber)?.doubleValue ?? 0
+        func finite(_ key: String) -> Double? {
+            guard let value = (info[key] as? NSNumber)?.doubleValue, value.isFinite else { return nil }
+            return value
+        }
+        // Live streams can report an infinite duration; that is no timeline, as WE's events can't carry it.
+        let duration = finite(MediaRemote.Key.duration) ?? 0
         if duration > 0 {
-            var position = (info[MediaRemote.Key.elapsedTime] as? NSNumber)?.doubleValue ?? 0
+            var position = finite(MediaRemote.Key.elapsedTime) ?? 0
             if playing, let timestamp = info[MediaRemote.Key.timestamp] as? Date {
-                position += now.timeIntervalSince(timestamp) * (rate ?? 1)
+                let advanced = position + now.timeIntervalSince(timestamp) * (finite(MediaRemote.Key.playbackRate) ?? 1)
+                if advanced.isFinite { position = advanced }
             }
             // Whole seconds, so a timeline change is a real one and not float noise per tick.
             state.timeline = .init(position: min(max(position.rounded(.down), 0), duration), duration: duration)

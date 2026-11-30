@@ -10,9 +10,12 @@ import AppKit
 /// is over it, so a window with a see-through, blurred or vibrant background leaves it showing.
 /// No permission is needed and nothing on screen is read: only the public occlusion state.
 ///
-/// Probes are placed only for the displays asked about, while they are covered, and removed when
-/// no longer asked about. A probe counts as hidden until the window server says otherwise, so it
-/// can only keep a display drawing, never pause one.
+/// A display gets probes the first time it is asked about, and keeps them while it is among the
+/// displays kept, covered or not, so switching between a covered and an uncovered Space doesn't
+/// rebuild hundreds of windows. When its visible area changes the probes move, and only the
+/// difference is added or closed; probes no longer kept are closed a few at a time. A probe
+/// counts as hidden until the window server says otherwise, so it can only keep a display
+/// drawing, never pause one.
 final class SeeThroughProbes: @unchecked Sendable {
     /// The probes of one display: their window-list points and what the window server shows.
     private struct Placed {
@@ -20,11 +23,19 @@ final class SeeThroughProbes: @unchecked Sendable {
         var probes: [DesktopProbe]
     }
 
-    // `lock` guards `wanted` and `placed`; `grids` and `observer` are the main thread's.
+    // `lock` guards `wanted` and `placed`; the rest is the main thread's.
     private let lock = NSLock()
     private var wanted: [String: CGRect] = [:]
+    /// The main display's frame among the displays last kept: a probe's place depends on it.
+    private var wantedMain: CGRect?
     private var placed: [String: Placed] = [:]
     private var grids: [String: [NSWindow]] = [:]
+    /// Each probe window's display and place in its grid.
+    private var slots: [ObjectIdentifier: (display: String, index: Int)] = [:]
+    /// The main display's height the grids were placed for: windows are placed from its top.
+    private var gridsMainHeight: CGFloat = 0
+    /// Probes no longer needed, waiting to be closed.
+    private var closing: [NSWindow] = []
     private var observer: NSObjectProtocol?
 
     deinit {
@@ -32,16 +43,22 @@ final class SeeThroughProbes: @unchecked Sendable {
     }
 
     /// What the probes over `displays` show now, by display; a display whose probes are still
-    /// being placed is left out. Probes over displays not asked about are removed. Any thread.
-    func probes(on displays: [DesktopDisplay]) -> [String: [DesktopProbe]] {
-        var request: [String: CGRect] = [:]
-        for display in displays where request[display.id] == nil { request[display.id] = display.visibleFrame }
+    /// being placed is left out. Displays in `kept` that already have probes keep them; probes
+    /// over any other display are removed. Any thread.
+    func probes(on displays: [DesktopDisplay], keeping kept: [DesktopDisplay]) -> [String: [DesktopProbe]] {
+        let asked = Set(displays.map(\.id))
+        var frames: [String: CGRect] = [:]
+        for display in kept + displays where frames[display.id] == nil { frames[display.id] = display.visibleFrame }
+        let main = (kept + displays).first { $0.frame.origin == .zero }?.frame
         let (changed, answer) = lock.withLock { () -> (Bool, [String: [DesktopProbe]]) in
-            let changed = request != wanted
+            var request: [String: CGRect] = [:]
+            for (id, frame) in frames where asked.contains(id) || wanted[id] != nil { request[id] = frame }
+            let changed = request != wanted || (!request.isEmpty && main != wantedMain)
             wanted = request
+            wantedMain = main
             var answer: [String: [DesktopProbe]] = [:]
-            for (id, frame) in request {
-                if let probes = placed[id], probes.visibleFrame == frame { answer[id] = probes.probes }
+            for id in asked {
+                if let probes = placed[id], probes.visibleFrame == request[id] { answer[id] = probes.probes }
             }
             return (changed, answer)
         }
@@ -51,23 +68,34 @@ final class SeeThroughProbes: @unchecked Sendable {
         return answer
     }
 
-    /// Puts probes over the displays asked about and takes them off the others. Main thread.
+    /// Puts probes over the displays asked about, moves those whose display's visible area
+    /// changed, and takes them off the others. Main thread.
     @MainActor
     private func place() {
         let request = lock.withLock { wanted }
         let mainHeight = NSScreen.screens.first?.frame.maxY ?? 0
-        for (id, windows) in grids {
-            let frame = lock.withLock { placed[id]?.visibleFrame }
-            guard request[id] == nil || request[id] != frame else { continue }
-            windows.forEach { $0.close() }
-            grids[id] = nil
+        let mainMoved = mainHeight != gridsMainHeight
+        gridsMainHeight = mainHeight
+        for id in Array(grids.keys) where request[id] == nil {
+            close(grids.removeValue(forKey: id) ?? [])
             lock.withLock { placed[id] = nil }
         }
-        for (id, visibleFrame) in request where grids[id] == nil {
-            let display = DesktopDisplay(id: id, frame: visibleFrame, visibleFrame: visibleFrame)
-            let points = DesktopWindowLayout.probePoints(of: display)
-            grids[id] = points.map { Self.makeProbe(at: $0, mainHeight: mainHeight) }
+        for (id, visibleFrame) in request {
+            guard mainMoved || lock.withLock({ placed[id]?.visibleFrame }) != visibleFrame else { continue }
+            let points = DesktopWindowLayout.probePoints(of: DesktopDisplay(id: id, frame: visibleFrame, visibleFrame: visibleFrame))
+            var windows = grids[id] ?? []
+            if windows.count > points.count {
+                close(Array(windows[points.count...]))
+                windows.removeLast(windows.count - points.count)
+            }
+            for (window, point) in zip(windows, points) { window.setFrameOrigin(Self.origin(of: point, mainHeight: mainHeight)) }
+            windows += points.dropFirst(windows.count).map { Self.makeProbe(at: $0, mainHeight: mainHeight) }
+            grids[id] = windows
             lock.withLock { placed[id] = Placed(visibleFrame: visibleFrame, probes: points.map { DesktopProbe(point: $0, visible: false) }) }
+        }
+        slots = [:]
+        for (id, windows) in grids {
+            for (index, window) in windows.enumerated() { slots[ObjectIdentifier(window)] = (id, index) }
         }
         startObserving()
         // The states of probes the window server already placed; the rest arrive as notifications.
@@ -82,8 +110,12 @@ final class SeeThroughProbes: @unchecked Sendable {
                                                           object: nil, queue: .main) { [weak self] note in
             guard let window = note.object as? NSWindow, window is ProbeWindow else { return }
             MainActor.assumeIsolated {
-                guard let self, let id = self.grids.first(where: { $0.value.contains(window) })?.key else { return }
-                self.refresh(id)
+                guard let self, let slot = self.slots[ObjectIdentifier(window)] else { return }
+                let visible = window.occlusionState.contains(.visible)
+                self.lock.withLock {
+                    guard self.placed[slot.display]?.probes.indices.contains(slot.index) == true else { return }
+                    self.placed[slot.display]?.probes[slot.index].visible = visible
+                }
             }
         }
     }
@@ -100,6 +132,28 @@ final class SeeThroughProbes: @unchecked Sendable {
         }
     }
 
+    /// How many probes are closed per turn of the main run loop: closing hundreds at once stalls it
+    /// for seconds.
+    static let closeBatch = 16
+
+    /// Closes `windows`, `closeBatch` per turn of the main run loop. Main thread.
+    @MainActor
+    private func close(_ windows: [NSWindow]) {
+        let draining = !closing.isEmpty
+        closing += windows
+        if !draining { closeBatchNow() }
+    }
+
+    /// Closes the next `closeBatch` probes waiting to be closed. Main thread.
+    @MainActor
+    private func closeBatchNow() {
+        let batch = closing.prefix(Self.closeBatch)
+        closing.removeFirst(batch.count)
+        batch.forEach { $0.close() }
+        guard !closing.isEmpty else { return }
+        DispatchQueue.main.async { [self] in MainActor.assumeIsolated { closeBatchNow() } }
+    }
+
     /// The level of the probes: above the wallpaper windows whether they sit below the desktop
     /// icons or above them (Hide Desktop Icons), and above the icons, far below any app window.
     static let level = NSWindow.Level(Int(CGWindowLevelForKey(.desktopIconWindow)) + 2)
@@ -109,7 +163,7 @@ final class SeeThroughProbes: @unchecked Sendable {
     /// A probe at `point` (window-list coordinates: y down from the top of the main display).
     @MainActor
     private static func makeProbe(at point: CGPoint, mainHeight: CGFloat) -> NSWindow {
-        let rect = NSRect(x: point.x - side / 2, y: mainHeight - point.y - side / 2, width: side, height: side)
+        let rect = NSRect(origin: origin(of: point, mainHeight: mainHeight), size: NSSize(width: side, height: side))
         let probe = ProbeWindow(contentRect: rect, styleMask: .borderless, backing: .buffered, defer: false)
         probe.isOpaque = false
         probe.backgroundColor = .clear
@@ -119,8 +173,15 @@ final class SeeThroughProbes: @unchecked Sendable {
         probe.isReleasedWhenClosed = false
         probe.level = level
         probe.collectionBehavior = [.stationary, .canJoinAllSpaces, .ignoresCycle]
+        // AppKit's default animates every probe that is ordered in or closed on its own thread.
+        probe.animationBehavior = .none
         probe.orderBack(nil)
         return probe
+    }
+
+    /// The origin of the probe at `point` (window-list coordinates), in screen coordinates.
+    private static func origin(of point: CGPoint, mainHeight: CGFloat) -> NSPoint {
+        NSPoint(x: point.x - side / 2, y: mainHeight - point.y - side / 2)
     }
 }
 

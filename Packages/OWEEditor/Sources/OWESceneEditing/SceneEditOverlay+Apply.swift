@@ -1,4 +1,5 @@
 import Foundation
+import WEFormat
 
 extension SceneEditOverlay {
     /// The key an effect gets in a scene applied for the editor's outline (`apply(to:markingEffectKeys:)`):
@@ -12,7 +13,7 @@ extension SceneEditOverlay {
             throw SceneEditOverlayError.notAScene
         }
         try apply(to: &root)
-        return try JSONSerialization.data(withJSONObject: root)
+        return try CheckedJSONSerialization.data(withJSONObject: root)
     }
 
     /// Applies the scene edits to a decoded scene.json. An object or effect an edit names that the

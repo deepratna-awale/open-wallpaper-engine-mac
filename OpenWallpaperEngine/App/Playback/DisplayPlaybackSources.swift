@@ -29,9 +29,10 @@ struct DisplayPlaybackSources: @unchecked Sendable {
     /// changes. The returned closure stops following.
     var observeAudioProcesses: (_ changed: @escaping @Sendable () -> Void) -> (() -> Void) = { _ in {} }
     /// What the see-through probes over the given displays show, by display; a display whose
-    /// probes aren't placed yet is left out, and probes over displays not given are removed
-    /// ("Check for see-through windows", `SeeThroughProbes`). Read on the scan queue.
-    var seeThroughProbes: (_ displays: [DesktopDisplay]) -> [String: [DesktopProbe]] = { _ in [:] }
+    /// probes aren't placed yet is left out. Displays in `kept` keep the probes they have, and
+    /// probes over other displays are removed ("Check for see-through windows",
+    /// `SeeThroughProbes`). Read on the scan queue.
+    var seeThroughProbes: (_ displays: [DesktopDisplay], _ kept: [DesktopDisplay]) -> [String: [DesktopProbe]] = { _, _ in [:] }
     /// Whether the screen is locked and whether this user's session is the one in front, read
     /// when the monitor starts and when the session becomes active again. Main thread.
     var session: () -> DesktopSessionState = { DesktopSessionState() }
@@ -97,7 +98,7 @@ extension DisplayPlaybackSources {
                 audioProcesses.start(changed: changed)
                 return { audioProcesses.stop() }
             },
-            seeThroughProbes: { probes.probes(on: $0) },
+            seeThroughProbes: { probes.probes(on: $0, keeping: $1) },
             session: { DesktopSessionState.current() })
     }
 }
