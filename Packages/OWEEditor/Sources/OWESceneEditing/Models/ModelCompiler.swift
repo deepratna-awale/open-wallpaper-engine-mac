@@ -1,5 +1,6 @@
 import Foundation
 import simd
+import WEFormat
 
 /// Compiles an imported model into WE's `.mdl` as WE's resource compiler does
 /// (`resourcecompiler64.exe -mdl`, Assimp underneath; docs/model-import.md):
@@ -232,7 +233,7 @@ public enum ModelCompiler {
     /// keys, `{"frame":15,"name":"flapmid"}` (capture 549).
     static func eventJSON(name: String, frame: Int) -> String {
         // A string and a whole number are always encodable.
-        let data = (try? JSONSerialization.data(withJSONObject: ["frame": frame, "name": name] as [String: Any],
+        let data = (try? CheckedJSONSerialization.data(withJSONObject: ["frame": frame, "name": name] as [String: Any],
                                                 options: [.sortedKeys, .withoutEscapingSlashes])) ?? Data()
         return String(decoding: data, as: UTF8.self)
     }

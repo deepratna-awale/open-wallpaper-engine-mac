@@ -1,4 +1,5 @@
 import Foundation
+import WEFormat
 
 /// Save as New Wallpaper for the editor's puppets: each layer's rig written as a WE `.mdl`
 /// (`PuppetMDLWriter`), a model JSON naming it (`"puppet"`, as WE's image models do,
@@ -49,7 +50,7 @@ public enum PuppetSceneBake {
             let rigPath = stem + ".mdl"
             model["puppet"] = rigPath
             files[rigPath] = try PuppetMDLWriter.write(document)
-            files[stem + ".json"] = try JSONSerialization.data(withJSONObject: model, options: [.prettyPrinted, .sortedKeys])
+            files[stem + ".json"] = try CheckedJSONSerialization.data(withJSONObject: model, options: [.prettyPrinted, .sortedKeys])
             objects[index]["image"] = stem + ".json"
             if document.layers.isEmpty {
                 objects[index].removeValue(forKey: "animationlayers")
@@ -58,6 +59,6 @@ public enum PuppetSceneBake {
             }
         }
         root["objects"] = objects
-        return Result(scene: try JSONSerialization.data(withJSONObject: root), files: files)
+        return Result(scene: try CheckedJSONSerialization.data(withJSONObject: root), files: files)
     }
 }

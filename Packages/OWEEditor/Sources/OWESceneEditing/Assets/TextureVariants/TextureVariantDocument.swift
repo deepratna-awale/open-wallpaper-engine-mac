@@ -63,7 +63,7 @@ public struct TextureVariantDocument: Hashable, Sendable {
 
         static func quoted(_ text: String) -> String {
             // A string fragment is always encodable.
-            let data = (try? JSONSerialization.data(withJSONObject: text, options: [.fragmentsAllowed, .withoutEscapingSlashes])) ?? Data()
+            let data = (try? CheckedJSONSerialization.data(withJSONObject: text, options: [.fragmentsAllowed, .withoutEscapingSlashes])) ?? Data()
             return String(decoding: data, as: UTF8.self)
         }
     }
@@ -143,7 +143,7 @@ public struct TextureVariantDocument: Hashable, Sendable {
         }
         let root: [String: Any] = ["source": source, "variants": variants]
         // Plain strings, arrays and dictionaries are always encodable.
-        return (try? JSONSerialization.data(withJSONObject: root, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])) ?? Data()
+        return (try? CheckedJSONSerialization.data(withJSONObject: root, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])) ?? Data()
     }
 
     /// A `.tex-json` with variants; nil when it has none. One without `source` (WE's own) goes over

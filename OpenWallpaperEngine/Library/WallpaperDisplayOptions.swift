@@ -1,6 +1,7 @@
 import CoreGraphics
 import Foundation
 import QuartzCore
+import WEFormat
 
 /// WE's per-wallpaper display options (`ui_browse_properties_alignment_*`, `…_playback_rate`;
 /// WE stores them per monitor as `alignmentx`, `alignmenty`, `alignmentz`, `alignmentfliph`):
@@ -156,7 +157,7 @@ final class WallpaperDisplayOptionsStore: ObservableObject {
         var entries: [String: WallpaperDisplayOptions] = [:]
         for (key, value) in raw {
             do {
-                let entry = try JSONSerialization.data(withJSONObject: value)
+                let entry = try CheckedJSONSerialization.data(withJSONObject: value)
                 entries[key] = try JSONDecoder().decode(WallpaperDisplayOptions.self, from: entry)
             } catch {
                 OWELog.error(.library, "Display options \(key) can't be read and are dropped: \(error)")

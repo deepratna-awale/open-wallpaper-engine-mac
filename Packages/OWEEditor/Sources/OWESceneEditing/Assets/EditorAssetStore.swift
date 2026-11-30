@@ -81,11 +81,11 @@ public struct EditorAssetStore: Sendable {
                 "shader": "genericimage2", "textures": [texture] + (normalMap.map { [$0] } ?? []),
             ]],
         ]
-        try write(try JSONSerialization.data(withJSONObject: materialJSON, options: [.prettyPrinted, .sortedKeys]), to: material)
+        try write(try CheckedJSONSerialization.data(withJSONObject: materialJSON, options: [.prettyPrinted, .sortedKeys]), to: material)
         let model = "models/editor/\(name).json"
         var modelJSON: [String: Any] = ["autosize": true, "material": material]
         if let cropOffset { modelJSON["cropoffset"] = String(format: "%.5f %.5f", cropOffset.x, cropOffset.y) }
-        try write(try JSONSerialization.data(withJSONObject: modelJSON, options: [.prettyPrinted, .sortedKeys]), to: model)
+        try write(try CheckedJSONSerialization.data(withJSONObject: modelJSON, options: [.prettyPrinted, .sortedKeys]), to: model)
         return ImportedImage(model: model, material: material, texture: texture, size: size, title: title,
                              cropOffset: cropOffset)
     }

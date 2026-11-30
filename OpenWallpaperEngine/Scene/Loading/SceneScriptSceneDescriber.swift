@@ -1,4 +1,5 @@
 import Foundation
+import WEFormat
 
 /// The object model's view of a scene document (docs/scenescript-plan.md WP7, WP11): every object
 /// with its transform, colour, strings, particle instance overrides, effects with their materials'
@@ -350,7 +351,7 @@ struct SceneScriptSceneDescriber {
     /// `value` as compact JSON text; nil when it cannot be encoded.
     static func jsonText(_ value: SceneJSON) -> String? {
         do {
-            let data = try JSONSerialization.data(withJSONObject: value.foundationObject, options: [.sortedKeys, .fragmentsAllowed])
+            let data = try CheckedJSONSerialization.data(withJSONObject: value.foundationObject, options: [.sortedKeys, .fragmentsAllowed])
             return String(decoding: data, as: UTF8.self)
         } catch {
             OWELog.error(.script, "A scene object can't be encoded as JSON: \(error)")

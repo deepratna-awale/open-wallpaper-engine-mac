@@ -116,6 +116,14 @@ final class AudioSpectrumTests: XCTestCase {
         XCTAssertGreaterThan(snapshot.left64[3], 1, "the level rises by at most one frame time a frame")
     }
 
+    func testANaNFrameTimeDoesNotPoisonTheSmoothing() {
+        var smoothing = AudioSpectrumSmoothing()
+        _ = smoothing.advance(raw: raw(left: [3: 5]), deltaTime: .nan)
+        let next = smoothing.advance(raw: raw(left: [3: 5]), deltaTime: frame)
+        XCTAssertTrue(next.left64.allSatisfy(\.isFinite))
+        XCTAssertGreaterThan(next.left64[3], 0)
+    }
+
     func testSilenceIsZeroAtOnce() {
         var smoothing = AudioSpectrumSmoothing()
         for _ in 0..<30 { _ = smoothing.advance(raw: raw(left: [3: 5], right: [40: 2]), deltaTime: frame) }

@@ -1,4 +1,5 @@
 import Foundation
+import WEFormat
 
 /// Wallpaper Engine's "Share JSON" (its UI's `BrowseWallpaperSharePresetModalCtrl`): a wallpaper's
 /// properties as one JSON object of key → value, with WE's value types (bool, a slider's number,
@@ -28,7 +29,7 @@ enum WallpaperEngineShareJSON {
             guard let definition = definitions[key], definition.type != "usershortcut" else { continue }
             object[key] = weValue(value, type: definition.type)
         }
-        return try JSONSerialization.data(withJSONObject: object, options: [.prettyPrinted, .sortedKeys])
+        return try CheckedJSONSerialization.data(withJSONObject: object, options: [.prettyPrinted, .sortedKeys])
     }
 
     /// The object in Share JSON `text`, plain or base64 as WE's Copy writes it.
@@ -96,7 +97,7 @@ enum WallpaperEngineShareJSON {
         case "bool":
             return value.lowercased() == "true" || value == "1"
         case "slider":
-            return Double(value).map { NSNumber(value: $0) } ?? value
+            return Double(value).flatMap { $0.isFinite ? NSNumber(value: $0) : nil } ?? value
         default:
             return value
         }

@@ -32,7 +32,8 @@ struct AudioSpectrumSmoothing {
     private var previous = [Float](repeating: 0, count: 2 * AudioSpectrumBlockTransform.bandCount)
 
     static func rate(deltaTime: Double) -> Float {
-        min(max(Float(deltaTime), 0.0001), 0.25)
+        // A NaN frame time would make every level and smoothed value NaN for good.
+        deltaTime.isNaN ? 0.0001 : min(max(Float(deltaTime), 0.0001), 0.25)
     }
 
     /// Advances one frame with the latest raw block (128 values) and returns the frame's arrays.

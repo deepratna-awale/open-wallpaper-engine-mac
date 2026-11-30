@@ -1,5 +1,6 @@
 import Foundation
 import OWESceneEditing
+import WEFormat
 
 /// What a scene load reads (`Request`, whose `key` identifies the parse) and how the scene
 /// file's stored edits are applied.
@@ -76,7 +77,7 @@ enum ScenePreparation {
             }
         }
         root["objects"] = objects
-        return try JSONSerialization.data(withJSONObject: root)
+        return try CheckedJSONSerialization.data(withJSONObject: root)
     }
 
     /// Replaces each object Scene Edit / Export saved as JSON (`_owe_scene_object_<id>_json`) and
