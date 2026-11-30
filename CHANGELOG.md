@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Installing an update no longer restarts the Dock twice** with Theming and Restore on Quit on: the colours stay through the relaunch instead of going back on quit and being applied again a second later.
+
 ## [1.0.0-beta.27] - 2026-11-30
 
 ### Fixed
