@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Helpers no longer leave settings files behind.** Each helper run kept an empty settings file in ~/Library/Preferences (hundreds over time); they're now deleted when the helper ends, and the daily cache cleanup removes those left by helpers that quit early.
+
+### Fixed
+
 - **Switching Spaces no longer makes the whole Mac lag with Check for see-through windows on**, and no longer unloads the wallpaper for making the app unresponsive. A display keeps its see-through check while the setting is on instead of rebuilding it every time it goes from covered to uncovered, the check follows a display whose usable area changes (the Dock or menu bar showing or hiding) without being rebuilt, and turning the setting off winds it down without a stall. It also uses a quarter of the windows it did (about 84 per covered display instead of 336). ([#667](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/667))
 - **Web wallpapers no longer crash the app when a player reports an endless track**, such as a live stream with an infinite duration. Track details still reach the wallpaper; the progress bar is treated as unavailable. Other values JSON can't carry (a user property saved as `inf` or `1e999`, a broken frame time, a damaged model's animation length) no longer crash the app either: they're skipped or reported as errors. ([#668](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/668))
 
