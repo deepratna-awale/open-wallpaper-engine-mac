@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Video wallpapers are black and silent in 1.0.0-beta.26** with Video loading set to in memory (and videos that play repaired, and scenes' video textures): their loops now play the whole file again. Videos read from disk keep the seamless loop. ([#663](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/663))
+
 ## [1.0.0-beta.26] - 2026-11-29
 
 ### Fixed

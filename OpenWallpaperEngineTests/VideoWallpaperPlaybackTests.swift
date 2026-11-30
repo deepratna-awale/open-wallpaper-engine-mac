@@ -66,6 +66,8 @@ final class VideoWallpaperPlaybackTests: XCTestCase {
         while endedCount() < 2, Date() < deadline { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
         XCTAssertGreaterThanOrEqual(endedCount(), 2, "the clip reached its end a second time")
         XCTAssertFalse(queue.currentItem === first, "a later pass plays")
+        // The end is reported around the queue's advance; the pass that ended leaves just after.
+        waitUntil { queue.items().count == 2 }
         XCTAssertEqual(queue.items().count, 2, "another pass was queued")
         let rate: Float = model.player.rate
         XCTAssertGreaterThan(rate, 0)
@@ -100,6 +102,32 @@ final class VideoWallpaperPlaybackTests: XCTestCase {
         let source = try await AVURLAsset(url: clip).loadTracks(withMediaType: .video)[0].load(.timeRange)
         let duration = try await assets.picture.load(.duration)
         XCTAssertEqual(duration.seconds, source.end.seconds, accuracy: 1e-3)
+    }
+
+    /// A video read in memory (through the resource loader) plays: its loops get the whole file,
+    /// since a composition of a resource-loader asset plays nothing.
+    func testInMemoryVideoPlaysFrames() async throws {
+        let clip = try VideoClipFixture.make(frames: 30, in: directory)
+        let file = VideoFileSource(url: clip, mode: .inMemory)
+        XCTAssertTrue(file.isInMemory)
+        let assets = await file.makeLoopAssets()
+        XCTAssertTrue(assets.picture is AVURLAsset, "the whole file, not a composition")
+        let item = AVPlayerItem(asset: assets.picture)
+        let output = AVPlayerItemVideoOutput(pixelBufferAttributes: nil)
+        item.add(output)
+        let player = AVPlayer(playerItem: item)
+        player.isMuted = true
+        player.play()
+        defer { player.pause() }
+        let deadline = Date().addingTimeInterval(5)
+        var frame = false
+        while !frame, Date() < deadline {
+            try await Task.sleep(for: .milliseconds(50))
+            frame = output.hasNewPixelBuffer(forItemTime: item.currentTime())
+                || output.copyPixelBuffer(forItemTime: item.currentTime(), itemTimeForDisplay: nil) != nil
+        }
+        XCTAssertNotEqual(item.status, .failed)
+        XCTAssertTrue(frame, "frames decode")
     }
 
     private func waitUntil(_ condition: () -> Bool, timeout: TimeInterval = 5) {
