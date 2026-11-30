@@ -56,6 +56,8 @@ final class CacheMaintenance {
     }
 
     nonisolated private static func expireInBackground(reason: String) {
+        let scratch = AppStorageLocation.sweepReadOnlyScratch()
+        if scratch > 0 { OWELog.info(.app, "Caches (\(reason)): removed \(scratch) helper settings left behind") }
         let result = CacheSweeper(folders: CacheFolder.current, protected: expiryProtected()).expire()
         guard result.removedFiles > 0 else { return }
         OWELog.info(.app, "Caches (\(reason)): removed \(result.removedFiles) entries unused for 60 days, "
