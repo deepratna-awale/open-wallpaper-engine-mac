@@ -152,9 +152,15 @@ enum HelperRunCommand {
     private static func exitWithParent() {
         let parent = getppid()
         guard parent > 1 else { exit(0) } // Already orphaned.
+        parentWatch = watch(parent: parent)
+    }
+
+    /// Nonisolated, so the handler isn't inferred main-actor: it runs on a utility queue, where a
+    /// main-actor closure traps instead of exiting.
+    nonisolated private static func watch(parent: pid_t) -> DispatchSourceProcess {
         let source = DispatchSource.makeProcessSource(identifier: parent, eventMask: .exit, queue: .global(qos: .utility))
         source.setEventHandler { exit(0) }
         source.resume()
-        parentWatch = source
+        return source
     }
 }

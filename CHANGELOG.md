@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Helpers no longer crash when the app quits.** A background helper (editor previews, shader prewarm, wallpaper preparation, Live Photo or Android video render) that outlived the app left a crash report instead of exiting quietly.
+
 ## [1.0.0-beta.27] - 2026-11-30
 
 ### Fixed
