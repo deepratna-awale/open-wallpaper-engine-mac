@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Switching Spaces no longer makes the whole Mac lag with Check for see-through windows on**, and no longer unloads the wallpaper for making the app unresponsive. A display keeps its see-through check while the setting is on instead of rebuilding it every time it goes from covered to uncovered, the check follows a display whose usable area changes (the Dock or menu bar showing or hiding) without being rebuilt, and turning the setting off winds it down without a stall. ([#667](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/667))
+
 ## [1.0.0-beta.27] - 2026-11-30
 
 ### Fixed
