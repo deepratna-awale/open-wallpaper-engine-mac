@@ -153,7 +153,8 @@ keys are restored when both are off.
   them. A key goes back only while it still holds what OWE wrote: if the user changed it in System
   Settings since, their choice stays.
 - **Quitting** restores everything when "Restore on Quit" is on (the default). Off, the colours stay,
-  and the originals are kept, so turning theming off later still restores them.
+  and the originals are kept, so turning theming off later still restores them. A quit that only
+  relaunches the app for an update keeps the colours either way, so the Dock isn't restarted twice.
 - **After a crash**, the journal still says a session was running, so the next launch restores the
   originals first; theming then applies again if it is on.
 - **Isolated copies** (tests, development copies, `OWE_ISOLATED_STATE`) read the preferences but
