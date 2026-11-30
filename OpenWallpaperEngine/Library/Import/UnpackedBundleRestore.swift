@@ -1,5 +1,4 @@
 import Foundation
-import OWESceneEditing
 
 /// A wallpaper an earlier version unpacked: its `.pkg` was extracted into loose files, listed in
 /// `.owe-bundle.json`, and moved into `.owe-source/` (or deleted). Scenes now play from their
@@ -34,11 +33,10 @@ struct UnpackedBundle: Equatable, Sendable {
     /// The original package an earlier version kept.
     var archivedURL: URL { directory.appending(path: Self.sourceFolderName).appending(path: packageName) }
 
-    /// The unpacked wallpapers in `storage`, in folder-name order, but those with edits
-    /// (`hasEdits`), which keep their loose copy as it is. Reads each folder's manifest and
-    /// project; call off the main thread.
-    static func scan(storage: URL, fileManager: FileManager = .default,
-                     hasEdits: (URL) -> Bool = { UnpackedBundle.hasEditorEdits($0) }) -> [UnpackedBundle] {
+    /// The unpacked wallpapers in `storage`, in folder-name order. Edits (Wallpaper Editor overlays,
+    /// Scene Edit's object edits) are kept outside the folder and apply over the package as they did
+    /// over the loose files. Reads each folder's manifest and project; call off the main thread.
+    static func scan(storage: URL, fileManager: FileManager = .default) -> [UnpackedBundle] {
         guard let entries = OWELog.attempt(.importer, "Unpacked wallpapers: listing \(storage.path(percentEncoded: false))",
                                            quietIfMissing: true, {
             try fileManager.contentsOfDirectory(at: storage, includingPropertiesForKeys: [.isDirectoryKey],
@@ -47,27 +45,6 @@ struct UnpackedBundle: Equatable, Sendable {
         return entries
             .sorted { $0.lastPathComponent < $1.lastPathComponent }
             .compactMap { bundle(at: $0, fileManager: fileManager) }
-            .filter { bundle in
-                guard hasEdits(bundle.directory) else { return true }
-                OWELog.info(.importer, "Unpacked wallpapers: \(bundle.directory.lastPathComponent) has editor or Scene Edit edits; its loose copy stays as it is")
-                return false
-            }
-    }
-
-    /// Whether the wallpaper in `directory` has edits: a Wallpaper Editor overlay or draft, or
-    /// Scene Edit / Export's object edits in its stored properties (any display's).
-    static func hasEditorEdits(_ directory: URL, defaults: UserDefaults = .app,
-                               overlays: SceneEditOverlayStore = SceneEditOverlayFiles.defaultStore) -> Bool {
-        let identity = WallpaperSettingsIdentity.resolve(directory: directory, defaults: defaults)
-        if FileManager.default.fileExists(atPath: overlays.fileURL(for: identity.rawValue).path(percentEncoded: false))
-            || SceneEditDraftStore(saved: overlays).hasDraft(for: identity.rawValue) {
-            return true
-        }
-        let key = identity.key(.userProperties)
-        return defaults.dictionaryRepresentation().contains { name, value in
-            guard name == key || name.hasPrefix(key + ".") else { return false }
-            return (value as? [String: Any])?.keys.contains { $0.hasPrefix("_owe_scene_object_") } ?? false
-        }
     }
 
     /// What `scan` finds in `storage`, each with the package already on disk for it, if any.

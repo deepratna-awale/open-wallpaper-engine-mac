@@ -42,7 +42,7 @@ final class UnpackedBundleRestoreServiceTests: XCTestCase {
             launchDelay: launchDelay, isShown: { _ in false },
             finish: { bundle, package in _ = bundle.finish(with: package) },
             scan: {
-                UnpackedBundle.scan(storage: storage, hasEdits: { _ in false }).map { (bundle: $0, packageOnDisk: $0.packageOnDisk()) }
+                UnpackedBundle.scan(storage: storage).map { (bundle: $0, packageOnDisk: $0.packageOnDisk()) }
             })
     }
 

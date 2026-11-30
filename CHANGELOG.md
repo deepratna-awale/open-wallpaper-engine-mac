@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 
-- **"Don't re-download wallpapers that were unpacked before"** is gone from Settings › Assets and from the Steam login after an update. Workshop scenes an earlier version unpacked are always downloaded again and play from their package, as in Wallpaper Engine. ([#671](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/671))
+- **"Don't re-download wallpapers that were unpacked before"** is gone from Settings › Assets and from the Steam login after an update. Workshop scenes an earlier version unpacked are always downloaded again and play from their package, as in Wallpaper Engine, also those with Wallpaper Editor or Scene Edit edits, which apply over the package as before. ([#671](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/671))
 
 ## [1.0.0-beta.27] - 2026-11-30
 
