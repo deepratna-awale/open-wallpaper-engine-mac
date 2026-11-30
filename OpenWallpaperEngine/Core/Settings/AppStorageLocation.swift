@@ -105,10 +105,45 @@ struct AppStorageLocation: @unchecked Sendable { // UserDefaults is thread-safe;
         return view
     }
 
-    /// Deletes a read-only view's scratch suite (a helper run's last step).
+    /// Deletes a read-only view's scratch suite (a helper run's last step), and its plist, which
+    /// emptying the domain leaves behind.
     func discardReadOnlyScratch() {
         guard let readOnlyScratchSuite else { return }
         defaults.removePersistentDomain(forName: readOnlyScratchSuite)
+        try? FileManager.default.removeItem(at: Self.preferencesFolder.appending(path: readOnlyScratchSuite + ".plist"))
+    }
+
+    static var preferencesFolder: URL {
+        FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask)[0].appending(path: "Preferences", directoryHint: .isDirectory)
+    }
+
+    /// The scratch suites in `folder` (`<app id>[.isolated.<tag>].readonly.<pid>.plist`) whose
+    /// helper isn't running: one that quit before `discardReadOnlyScratch`, or crashed.
+    static func staleReadOnlyScratchFiles(in folder: URL, isRunning: (pid_t) -> Bool = isProcessRunning) -> [URL] {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path(percentEncoded: false))) ?? []
+        return names.compactMap { name in
+            guard name.hasPrefix(realBundleIdentifier + "."), name.hasSuffix(".plist") else { return nil }
+            let parts = name.dropLast(".plist".count).split(separator: ".")
+            guard parts.count >= 2, parts[parts.count - 2] == "readonly", let pid = pid_t(parts[parts.count - 1]),
+                  !isRunning(pid) else { return nil }
+            return folder.appending(path: name, directoryHint: .notDirectory)
+        }
+    }
+
+    /// Deletes the stale scratch suites (`staleReadOnlyScratchFiles`); returns how many.
+    @discardableResult
+    static func sweepReadOnlyScratch(in folder: URL = preferencesFolder) -> Int {
+        let stale = staleReadOnlyScratchFiles(in: folder)
+        for file in stale {
+            let suite = String(file.lastPathComponent.dropLast(".plist".count))
+            UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: file)
+        }
+        return stale.count
+    }
+
+    static func isProcessRunning(_ pid: pid_t) -> Bool {
+        kill(pid, 0) == 0 || errno == EPERM
     }
 
     /// The tag to isolate this process under, or `nil` for the user's real state.

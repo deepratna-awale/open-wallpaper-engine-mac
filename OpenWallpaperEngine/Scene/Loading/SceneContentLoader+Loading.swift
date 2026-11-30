@@ -97,7 +97,9 @@ extension SceneContentLoader {
         // Derive PKG name from scene file: "scene.json" → "scene.pkg", "gifscene.json" → "gifscene.pkg"
         let pkgURL = dir.appending(path: (sceneFile as NSString).deletingPathExtension + ".pkg")
         let looseSceneURL = dir.appending(path: sceneFile)
-        let hasPackage = FileManager.default.fileExists(atPath: pkgURL.path(percentEncoded: false))
+        // A video's file is the video itself: it plays through the one-layer video scene.
+        let hasSceneFile = !Self.isVideoType(wallpaper.project.type)
+        let hasPackage = hasSceneFile && FileManager.default.fileExists(atPath: pkgURL.path(percentEncoded: false))
 
         // The in-memory parse's key: it covers every file of the wallpaper, the scene file the
         // project names, the edits baked into the parse, and what it is built for.
@@ -122,7 +124,7 @@ extension SceneContentLoader {
             } catch {
                 Self.log("Failed to parse PKG: \(error)")
             }
-        } else if FileManager.default.fileExists(atPath: looseSceneURL.path(percentEncoded: false)) {
+        } else if hasSceneFile, FileManager.default.fileExists(atPath: looseSceneURL.path(percentEncoded: false)) {
             // Loose files (no .pkg)
             do {
                 if let data = try AssetPathResolver.data(sceneFile, in: dir) {

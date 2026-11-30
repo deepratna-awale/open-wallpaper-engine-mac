@@ -45,4 +45,18 @@ final class ReadOnlyDefaultsTests: XCTestCase {
         XCTAssertNotNil(location.readOnlyScratchSuite)
         XCTAssertNotEqual(location.defaults, AppStorageLocation.current.defaults)
     }
+
+    /// A helper's scratch suite whose process is gone is found for the sweep; a running one's,
+    /// the user's own domain and other apps' plists aren't.
+    func testStaleScratchSuitesAreFoundByTheirProcess() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let id = AppStorageLocation.realBundleIdentifier
+        let names = ["\(id).readonly.111.plist", "\(id).isolated.tests.readonly.222.plist", "\(id).readonly.333.plist",
+                     "\(id).plist", "\(id).isolated.tests.plist", "com.example.readonly.111.plist"]
+        for name in names { try Data().write(to: folder.appending(path: name)) }
+        let stale = AppStorageLocation.staleReadOnlyScratchFiles(in: folder) { $0 == 333 }
+        XCTAssertEqual(Set(stale.map(\.lastPathComponent)), ["\(id).readonly.111.plist", "\(id).isolated.tests.readonly.222.plist"])
+    }
 }
