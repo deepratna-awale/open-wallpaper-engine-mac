@@ -173,7 +173,6 @@ final class DisplayPlaybackMonitor {
     /// shortly); hands the states on when they changed.
     func evaluate() {
         let inputs = Inputs(rules: rules, displays: sources.displays(), frontmostPID: sources.frontmostPID(),
-                            ignoresWebKitAudio: rules.watchesAudio && sources.showsWebWallpaper(),
                             displaysAsleep: displaysAsleep,
                             applications: rules.watchesApplications ? sources.applications() : [:],
                             videoMemoryExhausted: videoMemoryExhausted,
@@ -237,7 +236,7 @@ final class DisplayPlaybackMonitor {
                                              bundleIdentifiers: inputs.applications)
             : [:]
         let system = SystemPlaybackConditions(
-            otherApplicationPlayingAudio: rules.watchesAudio && sources.otherApplicationPlayingAudio(inputs.ignoresWebKitAudio),
+            otherApplicationPlayingAudio: rules.watchesAudio && sources.otherApplicationPlayingAudio(),
             displaysAsleep: inputs.displaysAsleep,
             onBattery: rules.watchesPower && sources.onBattery(),
             runningApplications: Set(inputs.applications.values),
@@ -285,7 +284,6 @@ final class DisplayPlaybackMonitor {
         var rules: PlaybackRules
         var displays: [DesktopDisplay]
         var frontmostPID: pid_t?
-        var ignoresWebKitAudio: Bool
         var displaysAsleep: Bool
         /// The running applications' bundle identifiers by process, read while an application
         /// rule is on.

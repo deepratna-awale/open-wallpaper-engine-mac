@@ -170,7 +170,7 @@ final class ApplicationRulesLoadTests: XCTestCase {
         let desktop = desktop
         let sources = DisplayPlaybackSources(
             windows: { desktop.windows }, displays: { desktop.displays }, frontmostPID: { nil }, ownPID: 1,
-            otherApplicationPlayingAudio: { _ in false }, onBattery: { false },
+            otherApplicationPlayingAudio: { false }, onBattery: { false },
             applications: { desktop.applications },
             audioProcesses: { desktop.audio },
             observeAudioProcesses: { changed in

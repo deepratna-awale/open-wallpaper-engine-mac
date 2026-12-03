@@ -74,7 +74,7 @@ final class VideoMemoryWatchTests: XCTestCase {
         let display = DesktopDisplay(id: "1", frame: CGRect(x: 0, y: 0, width: 1920, height: 1080),
                                      visibleFrame: CGRect(x: 0, y: 25, width: 1920, height: 1055))
         let sources = DisplayPlaybackSources(windows: { [] }, displays: { [display] }, frontmostPID: { nil }, ownPID: 1,
-                                             otherApplicationPlayingAudio: { _ in false }, onBattery: { false })
+                                             otherApplicationPlayingAudio: { false }, onBattery: { false })
         monitor = DisplayPlaybackMonitor(sources: sources, scanQueue: nil) { [weak self] in self?.applied.append($0) }
         let gpu = gpu
         let device = VideoMemoryWatch.Device(allocated: { gpu.allocated }, budget: { gpu.budget },
