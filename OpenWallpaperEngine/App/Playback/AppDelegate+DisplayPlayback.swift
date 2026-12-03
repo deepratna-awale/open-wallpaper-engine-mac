@@ -4,14 +4,7 @@ extension AppDelegate {
     /// Settings › Performance › Playback, evaluated for each display.
     func makeDisplayPlaybackMonitor() -> DisplayPlaybackMonitor {
         let wallpapers = wallpaperViewModel
-        let sources = DisplayPlaybackSources.system(showsWebWallpaper: { [weak wallpapers] in
-            guard let wallpapers else { return false }
-            // A split display's regions each show their own wallpaper.
-            return wallpapers.routedScreens.contains { (screen: String) -> Bool in
-                let type: String = wallpapers.wallpaper(for: screen).project.type
-                return type.lowercased() == "web"
-            }
-        })
+        let sources = DisplayPlaybackSources.system()
         let monitor = DisplayPlaybackMonitor(sources: sources, onLoad: { [weak self] load in
             self?.applicationRuleLoader.update(load)
         }, onCoverage: { [weak wallpapers] covered in

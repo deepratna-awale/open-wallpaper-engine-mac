@@ -4,7 +4,7 @@ import IOKit.ps
 /// What `DisplayPlaybackMonitor` reads from the system, injectable so tests don't depend on the
 /// real desktop.
 ///
-/// `displays`, `frontmostPID` and `showsWebWallpaper` are read on the main thread; `windows`,
+/// `displays` and `frontmostPID` are read on the main thread; `windows`,
 /// `otherApplicationPlayingAudio` and `onBattery` are the expensive ones (the window server,
 /// Core Audio, IOKit) and are read on the monitor's scan queue.
 struct DisplayPlaybackSources: @unchecked Sendable {
@@ -15,10 +15,8 @@ struct DisplayPlaybackSources: @unchecked Sendable {
     var frontmostPID: () -> pid_t?
     /// This app's process, whose windows never count as another application's.
     var ownPID: pid_t
-    /// Whether a web wallpaper is on screen (its sound then comes from WebKit's helpers).
-    var showsWebWallpaper: () -> Bool = { false }
-    /// Another application plays sound; the argument leaves WebKit's helper processes out.
-    var otherApplicationPlayingAudio: (_ ignoringWebKit: Bool) -> Bool
+    /// Another application plays sound; the helpers playing this app's wallpapers don't count.
+    var otherApplicationPlayingAudio: () -> Bool
     var onBattery: () -> Bool
     /// The running applications' bundle identifiers by process (Application Rules). Main thread.
     var applications: () -> [pid_t: String] = { [:] }
@@ -63,10 +61,9 @@ struct DesktopSessionState: Equatable {
 }
 
 extension DisplayPlaybackSources {
-    /// The real desktop. `showsWebWallpaper` tells whether a web wallpaper is on screen: its sound
-    /// comes from WebKit's shared helper processes, which then can't count as another application.
+    /// The real desktop.
     @MainActor
-    static func system(showsWebWallpaper: @escaping @MainActor () -> Bool) -> DisplayPlaybackSources {
+    static func system() -> DisplayPlaybackSources {
         let ownPID = ProcessInfo.processInfo.processIdentifier
         let audio = OtherApplicationAudio(ownPID: ownPID)
         let audioProcesses = ProcessAudioOutputWatch(ownPID: ownPID)
@@ -82,8 +79,7 @@ extension DisplayPlaybackSources {
                 return app.processIdentifier
             },
             ownPID: ownPID,
-            showsWebWallpaper: { MainActor.assumeIsolated { showsWebWallpaper() } },
-            otherApplicationPlayingAudio: { audio.isPlaying(ignoringWebKit: $0) },
+            otherApplicationPlayingAudio: { audio.isPlaying() },
             onBattery: { PowerSource.isOnBattery() },
             applications: {
                 var applications: [pid_t: String] = [:]
