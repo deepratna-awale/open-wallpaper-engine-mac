@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- **Web wallpapers read only the files and folders you pick.** A web wallpaper's file and folder properties now give its page only what you choose in Details, never a path the wallpaper or a Workshop preset item sets for itself. ([#691](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/691))
+
 ## [1.0.0-beta.28] - 2026-11-30
 
 ### Changed

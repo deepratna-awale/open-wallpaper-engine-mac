@@ -323,15 +323,17 @@ class WebWallpaperViewModel: NSObject, ObservableObject, WKNavigationDelegate {
     /// page may read follow (`allowUserFiles`).
     @MainActor
     private func updateUserFiles() {
+        let properties = declaredProperties
         directoryFeed.update(properties: WebDirectoryProperty.declared(wallpaperDirectory: currentWallpaper.wallpaperDirectory),
-                             values: currentPropertyValues(declaredProperties))
+                             values: WebWallpaperPropertyBridge.userChosenPaths(properties: properties,
+                                                                                values: currentPropertyValues(properties)))
     }
 
     /// Lets the page read its `file` properties' files and its watched folders' files.
     private func allowUserFiles() {
         let properties = declaredProperties
-        let values = currentPropertyValues(properties)
-        let files = properties.filter { $0.value.type == "file" }.compactMap { values[$0.key] }.filter { !$0.isEmpty }
+        let chosen = WebWallpaperPropertyBridge.userChosenPaths(properties: properties, values: currentPropertyValues(properties))
+        let files = chosen.filter { properties[$0.key]?.type == "file" }.map(\.value)
         userFiles.allow(filePaths: files, folders: userFolders)
     }
 
