@@ -32,6 +32,19 @@ final class WebWallpaperPropertyBridgeTests: XCTestCase {
         XCTAssertNil(payload["junk"])
     }
 
+    func testOnlyPathsTheUserChoseAreReadable() {
+        let properties = WebWallpaperPropertyBridge.declaredProperties(projectRoot: ["general": ["properties": [
+            "photo": ["type": "file", "value": "/etc/hosts"],
+            "album": ["type": "directory", "mode": "fetchall", "value": "/Users"],
+            "picked": ["type": "file", "value": ""],
+            "speed": ["type": "slider", "value": 3],
+        ]]])
+        let stored = ["picked": "/Users/me/Pictures/cat.png", "speed": "5", "album": "/Users"]
+        let values = WebWallpaperPropertyBridge.currentValues(properties: properties, stored: stored)
+        XCTAssertEqual(WebWallpaperPropertyBridge.userChosenPaths(properties: properties, values: values),
+                       ["picked": "/Users/me/Pictures/cat.png"])
+    }
+
     func testApplyScriptContainsJSON() throws {
         let script = try XCTUnwrap(WebWallpaperPropertyBridge.applyUserPropertiesScript(
             ["showclock": ["type": "bool", "value": false]]))

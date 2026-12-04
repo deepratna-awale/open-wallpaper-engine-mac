@@ -125,6 +125,16 @@ enum WebWallpaperPropertyBridge {
         return values
     }
 
+    /// The `file` and `directory` values the page may read: the ones the user chose. A value equal
+    /// to its declared default came with the wallpaper (project.json or a Workshop preset item), and
+    /// a wallpaper never grants itself files outside its own folder.
+    static func userChosenPaths(properties: [String: Property], values: [String: String]) -> [String: String] {
+        values.filter { key, value in
+            guard let property = properties[key], ["file", "directory"].contains(property.type) else { return false }
+            return !value.isEmpty && value != property.defaultValue
+        }
+    }
+
     /// Delivers user properties through the bootstrap's listener trap. `full` is the whole set
     /// (sent once the page has loaded; the trap hands it to the listener now, or when the page
     /// assigns one later); otherwise only the changed values, which reach a listener that has
