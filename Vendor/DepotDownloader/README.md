@@ -23,3 +23,6 @@ Each is marked with an `// OWE:` comment.
 - `AccountSettingsStore`: `UseEphemeral()` keeps the store in memory only, so the login token the
   helper passes in is never written to disk (`LoadFromFile` and `Save` do nothing).
 - `Program.Main` is `internal`, so the helper's entry point can run it for a download.
+- `ContentDownloader`: file names that are absolute or contain `..` are skipped
+  (`IsInsideInstallFolder`), in manifests and for a legacy Workshop file, so nothing is written
+  or deleted outside the install folder.
