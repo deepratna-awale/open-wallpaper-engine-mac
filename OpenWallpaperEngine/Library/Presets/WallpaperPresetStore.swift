@@ -82,12 +82,14 @@ struct WallpaperPresetStore {
     }
 
     /// Adds the preset in an exported file's `data` as a new preset, renamed "Name 2", "Name 3"…
-    /// when the name is taken. A preset of another wallpaper is refused.
+    /// when the name is taken. A preset of another wallpaper is refused. Values of the keys in
+    /// `dropping` are left out.
     @discardableResult
-    func importData(_ data: Data) throws -> WallpaperPreset {
+    func importData(_ data: Data, dropping: Set<String> = []) throws -> WallpaperPreset {
         let transfer = try WallpaperPresetTransfer.decode(data)
         guard transfer.wallpaper == identity.rawValue else { throw WallpaperPresetError.otherWallpaper }
-        return try add(name: transfer.preset.name, values: transfer.preset.values, created: transfer.preset.created)
+        return try add(name: transfer.preset.name, values: transfer.preset.values.filter { !dropping.contains($0.key) },
+                       created: transfer.preset.created)
     }
 
     /// Adds `values` as a new preset `name`, renamed "Name 2", "Name 3"… when the name is taken.

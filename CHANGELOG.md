@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- **Imported presets don't bring file or folder paths.** A preset from a file, or Wallpaper Engine's Share JSON, no longer sets a wallpaper's file and folder properties: those paths are another Mac's, and a web wallpaper may read what they name. ([#695](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/695))
+
 ## [1.0.0-beta.28] - 2026-11-30
 
 ### Changed

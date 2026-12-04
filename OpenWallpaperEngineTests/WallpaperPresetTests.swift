@@ -161,6 +161,12 @@ final class WallpaperPresetTests: XCTestCase {
         XCTAssertEqual(try otherMac.presets(), [imported])
     }
 
+    func testImportLeavesOutDroppedKeys() throws {
+        let preset = try store().save(name: "Shared", values: ["rain": "true", "photo": "/etc/hosts"])
+        let data = try store().exportData(preset.id)
+        XCTAssertEqual(try store().importData(data, dropping: ["photo"]).values, ["rain": "true"])
+    }
+
     func testImportingATakenNameNumbersIt() throws {
         let preset = try store().save(name: "Shared", values: ["rain": "true"])
         let data = try store().exportData(preset.id)
