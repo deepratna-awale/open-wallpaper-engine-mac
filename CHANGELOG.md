@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Web wallpapers read only the files and folders you pick.** A web wallpaper's file and folder properties now give its page only what you choose in Details, never a path the wallpaper or a Workshop preset item sets for itself. ([#691](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/691))
 - **Workshop downloads stay in their folder.** A file in a Workshop item whose name pointed outside the item's folder (an absolute path or one with `..`) is now skipped instead of being written there, and an update no longer deletes such a file. ([#693](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/693))
+- **Imported presets don't bring file or folder paths.** A preset from a file, or Wallpaper Engine's Share JSON, no longer sets a wallpaper's file and folder properties: those paths are another Mac's, and a web wallpaper may read what they name. ([#695](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/695))
 
 ## [1.0.0-beta.28] - 2026-11-30
 
