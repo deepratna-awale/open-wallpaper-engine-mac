@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
-- **A web wallpaper can no longer read files outside its folder on its own.** A `file` or `directory` property's default in project.json (or in a Workshop preset item) used to let the page read that file or folder, and every picture below it, without the user choosing it. Only files and folders the user picks in the properties are readable now. ([#691](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/691))
+- **Web wallpapers read only the files and folders you pick.** A web wallpaper's file and folder properties now give its page only what you choose in Details, never a path the wallpaper or a Workshop preset item sets for itself. ([#691](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/691))
 
 ## [1.0.0-beta.28] - 2026-11-30
 
