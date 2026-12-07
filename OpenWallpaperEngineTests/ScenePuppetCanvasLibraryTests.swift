@@ -18,7 +18,8 @@ final class ScenePuppetCanvasLibraryTests: XCTestCase {
     func testTheKnightsSwordDrawsPastItsImage() throws {
         let root = URL(fileURLWithPath: ProcessInfo.processInfo.environment["OWE_LIBRARY"] ?? "\(OwnerMachine.volume)/OpenWallpaperStorage")
         let directory = root.appending(path: "2515150033", directoryHint: .isDirectory)
-        try XCTSkipUnless(FileManager.default.fileExists(atPath: directory.appending(path: "scene.json").path), "wallpaper not present")
+        // Its project file: the scene plays from scene.pkg, with no loose scene.json beside it.
+        try XCTSkipUnless(FileManager.default.fileExists(atPath: directory.appending(path: "project.json").path), "wallpaper not present")
         let frames = try sceneFrames(directory, only: Self.puppet)
         let output = ProcessInfo.processInfo.environment["OWE_SWORD_OUT"].map { URL(fileURLWithPath: $0, isDirectory: true) }
         // Left of the image's rect (scene x < 165 of 1920), where the image alone can't draw.
