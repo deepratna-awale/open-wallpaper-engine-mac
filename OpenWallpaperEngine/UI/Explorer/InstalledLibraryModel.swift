@@ -174,6 +174,7 @@ final class InstalledLibraryModel {
         let unsubscribed = result.deleted.compactMap { downloaded[$0] }
         if !unsubscribed.isEmpty { workshopItemsDeleted(unsubscribed) }
         for directory in directories { wallpaperViewModel.removeWallpaperFromAllScreens(directory: directory) }
+        for directory in result.deleted { WebWallpaperDataStore.remove(for: directory) }
         removeUnusedWorkshopDependencies()
         return result.failure
     }

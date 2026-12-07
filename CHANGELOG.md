@@ -10,6 +10,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **Other Application Playing Audio sees every other app's sound.** With a web wallpaper on screen, sound from Safari and other apps built on WebKit was ignored, so wallpapers weren't muted or paused. Web, WebM video and Chromium wallpapers no longer count their own sound as another app's, which could mute them. The same goes for Application Rules' "is playing audio". ([#689](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/689))
+### Security
+
+- **Each web wallpaper keeps its own saved data.** A web wallpaper's localStorage, cookies and caches are now its own, apart from every other web wallpaper's. What a web wallpaper saved on its own page before this version (a high score, a choice made in the page) starts over once. ([#699](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/699))
+- **Presets imported from Wallpaper Engine's config.json don't bring file or folder paths.** As with preset files and Share JSON, those paths are another computer's, and a web wallpaper may read what they name. ([#700](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/700))
 
 ## [1.0.0-beta.29] - 2026-12-04
 

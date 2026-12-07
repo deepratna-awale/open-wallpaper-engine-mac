@@ -24,6 +24,7 @@ struct WebWallpaperView: NSViewRepresentable {
 
     func makeNSView(context: Context) -> WKWebView {
         let configuration = Self.makeConfiguration()
+        configuration.websiteDataStore = WebWallpaperDataStore.store(for: viewModel.currentWallpaper.wallpaperDirectory)
         viewModel.installBridge(on: configuration.userContentController)
         configuration.setURLSchemeHandler(viewModel.schemeHandler, forURLScheme: WebWallpaperSchemeHandler.scheme)
         viewModel.renderWatchdog = wallpaperViewModel.renderWatchdog
@@ -95,17 +96,10 @@ struct WebWallpaperView: NSViewRepresentable {
         }
     }
 
+    // The page's data store is fixed when it is made, so another wallpaper gets a new view
+    // (`WallpaperView` keys it by the page).
     func updateNSView(_ nsView: WKWebView, context: Context) {
         let selectedWallpaper = wallpaperViewModel.wallpaper(for: screenId)
-        let currentWallpaper = viewModel.currentWallpaper
-
-        if selectedWallpaper.wallpaperDirectory.appending(path: selectedWallpaper.project.file) != currentWallpaper.wallpaperDirectory.appending(path: currentWallpaper.project.file) {
-            viewModel.currentWallpaper = selectedWallpaper
-            // The process was chosen at creation; only later pages of the new wallpaper join this one.
-            wallpaperViewModel.webProcessGroup.register(nsView, for: Self.pageURL(of: selectedWallpaper))
-            viewModel.stopAudio()
-            Self.loadWallpaper(nsView, viewModel: viewModel)
-        }
         applyPlacement(wallpaperViewModel.wallpaperPlacement, to: nsView)
         let settings = AppDelegate.shared.globalSettingsViewModel.settings
         WebPageScale.apply(settings, to: nsView)
