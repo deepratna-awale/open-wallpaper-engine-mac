@@ -58,6 +58,19 @@ final class SceneScriptCorpusReplayTests: XCTestCase {
                             + "which the pack doesn't carry: getLayer('playeroutlineanim') is null in WE too"),
         ExpectedFailure(key: "dea9b46dfffe", check: .change,
                         reason: "3200298808: its init threw for the missing player layer, so the alpha never animates"),
+        ExpectedFailure(key: "6f7b12a6642d", check: .exception,
+                        reason: "3653567054 carries the Minimalistic Music Player script (2499516781) without its "
+                            + "'playeroutlineanim' layer, as dea9b46dfffe: getLayer is null and init throws in WE too"),
+        ExpectedFailure(key: "025f0c9a1649", check: .exception,
+                        reason: "3653567054's progress script, from the same player, reads a "
+                            + "'playerbackgroundprogbarexception' layer the scene doesn't have, as 4dad26fc1686: "
+                            + "getLayer is null and init throws in WE too"),
+        ExpectedFailure(key: "ce616de6370e", check: .exception,
+                        reason: "3653567054's Progress Bar is a child of the root 'Drag & Drop (Left)', so getParent() "
+                            + "of its parent is undefined (d.ts), as ecf70707afda: its update throws in WE too"),
+        ExpectedFailure(key: "5b7275dfce70", check: .exception,
+                        reason: "3757825891's Media Area scale script (from 3187908708) plays `thisObject.getAnimation()`, "
+                            + "but its scale has no timeline (its alpha has): null, and `.play()` throws in WE too"),
         ExpectedFailure(key: "4dad26fc1686", check: .exception,
                         reason: "3200298808 needs 2499516781's 'playerbackgroundprogbarexception' and has no '.mp3' "
                             + "sound layers, so init and the track list throw in WE too"),
