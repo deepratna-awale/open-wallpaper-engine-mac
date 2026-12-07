@@ -45,7 +45,7 @@ final class DisplayPlaybackMonitorTests: XCTestCase {
             displays: { desktop.evaluations += 1; return desktop.displays },
             frontmostPID: { desktop.frontmost },
             ownPID: 1,
-            otherApplicationPlayingAudio: { _ in desktop.audio },
+            otherApplicationPlayingAudio: { desktop.audio },
             onBattery: { desktop.battery },
             seeThroughProbes: { displays, kept in
                 desktop.probeQueries.append(displays.map(\.id))
