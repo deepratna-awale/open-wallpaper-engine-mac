@@ -168,6 +168,22 @@ final class WallpaperPresetCompatibilityTests: XCTestCase {
                        "a second import numbers the names")
     }
 
+    func testConfigImportLeavesOutFileAndFolderPaths() throws {
+        let project = WallpaperPresetCompatibilityTests.project.replacingOccurrences(
+            of: #""rain": {"type": "bool""#,
+            with: #""photo": {"type": "file", "text": "Photo", "value": ""}, "album": {"type": "directory", "text": "Album", "value": ""}, "rain": {"type": "bool""#)
+        let installed = try wallpaper("515151", project: project)
+        let config = #"{"u": {"general": {"wpresets": {"C:/s/431960/515151/scene.pkg": {"presets": [{"name": "Paths", "properties": {"photo": "/Users/someone/secret.png", "album": "/Users", "rain": false}}]}}}}}"#
+        let presetsDirectory = directory.appending(path: "presets", directoryHint: .isDirectory)
+        let summary = try WallpaperEngineConfigImport.importEntries(
+            try WallpaperEngineConfigImport.entries(in: Data(config.utf8)), installed: [installed],
+            savedValuesName: "Wallpaper Engine Settings",
+            store: { WallpaperPresetStore(identity: $0, directory: presetsDirectory) }, defaults: defaults)
+        XCTAssertEqual(summary.presets, 1)
+        let store = WallpaperPresetStore(identity: WallpaperSettingsIdentity(rawValue: "workshop-515151"), directory: presetsDirectory)
+        XCTAssertEqual(try store.presets().first?.values, ["rain": "false"])
+    }
+
     func testBadConfigInputIsAnError() {
         for text in ["", "[]", #"{"?installdirectory": "C:/x"}"#, "{not json"] {
             XCTAssertThrowsError(try WallpaperEngineConfigImport.entries(in: Data(text.utf8))) { error in

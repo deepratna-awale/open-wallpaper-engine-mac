@@ -56,6 +56,12 @@ enum WallpaperEngineShareJSON {
         return result
     }
 
+    /// The `file` and `directory` properties in `definitions`. Imported values never set them: the
+    /// paths are another computer's, and a web page may read what they name.
+    static func pathKeys(in definitions: [String: UserPropertyDefinition]) -> Set<String> {
+        Set(definitions.values.filter { ["file", "directory"].contains($0.type) }.map(\.key))
+    }
+
     static func definition(for key: String, in definitions: [String: UserPropertyDefinition]) -> UserPropertyDefinition? {
         if let exact = definitions[key] { return exact }
         let matches = definitions.values.filter { $0.key.caseInsensitiveCompare(key) == .orderedSame }
