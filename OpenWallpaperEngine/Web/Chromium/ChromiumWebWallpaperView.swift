@@ -49,16 +49,19 @@ struct ChromiumWebWallpaperView: NSViewRepresentable {
         viewModel.pageWillLoad()
         let wallpaper = viewModel.currentWallpaper
         ChromiumFeatureAdvisorScan.scan(wallpaper)
+        let storageKey = WebWallpaperDataStore.identifier(for: wallpaper.wallpaperDirectory).uuidString
         switch WebWallpaperView.pageLoad(pageFile: viewModel.fileUrl, relativePath: wallpaper.project.file) {
         case .remoteEmbed(let html):
-            page.load(.init(url: URL(string: ChromiumResourceServing.embedPageURL)!, directory: nil, embedHTML: html))
+            page.load(.init(url: URL(string: ChromiumResourceServing.embedPageURL)!, directory: nil, embedHTML: html,
+                            storageKey: storageKey))
         case .scheme(let url):
             let patches = viewModel.compatPatches
             if patches != nil {
                 OWELog.info(.web, "Serving \(wallpaper.project.title) with WE's compatibility patches")
             }
             page.load(.init(url: url, directory: viewModel.readAccessURL,
-                            patches: patches ?? WebCompatPatches(actions: []), userFiles: viewModel.userFiles))
+                            patches: patches ?? WebCompatPatches(actions: []), userFiles: viewModel.userFiles,
+                            storageKey: storageKey))
         case nil:
             OWELog.error(.web, "Can't load web wallpaper \(wallpaper.project.title): invalid page path \(wallpaper.project.file)")
         }

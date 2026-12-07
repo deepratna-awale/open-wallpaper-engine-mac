@@ -71,8 +71,9 @@ struct WallpaperView: View {
                     .id("\(viewModel.propertyScope(for: screenId))-chromium")
                     .stretched(on: canvas, display: display)
             } else {
+                // One view per page: its website data store (`WebWallpaperDataStore`) is the wallpaper's.
                 WebWallpaperView(wallpaperViewModel: viewModel, screenId: screenId)
-                    .id(viewModel.propertyScope(for: screenId))
+                    .id("\(viewModel.propertyScope(for: screenId))-\(WebWallpaperView.pageURL(of: wallpaper).path)")
                     .stretched(on: canvas, display: display)
             }
         case "remote-image":

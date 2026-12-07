@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- **Each web wallpaper keeps its own saved data.** A web wallpaper's localStorage, cookies and caches are now its own, apart from every other web wallpaper's. What a web wallpaper saved on its own page before this version (a high score, a choice made in the page) starts over once. ([#699](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/699))
+
 ## [1.0.0-beta.29] - 2026-12-04
 
 ### Security

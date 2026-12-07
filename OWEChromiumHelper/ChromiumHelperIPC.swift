@@ -95,8 +95,10 @@ protocol ChromiumBrowserHelperProtocol: ChromiumHelperProtocol {
                     remoteDebuggingPort: Int, reply: @escaping (String?) -> Void)
     /// Opens `url` in a new browser numbered `browserId` (chosen by the app). `startScript` runs in
     /// the page's main frame before any of its own scripts, as a WKUserScript at document start does.
+    /// Browsers with the same non-empty `storageKey` share their website data, kept in memory and
+    /// apart from every other key's; an empty key uses CEF's global context.
     func createBrowser(_ browserId: Int, url: String, width: Int, height: Int, scale: Double, frameRate: Int,
-                       startScript: String, reply: @escaping (String?) -> Void)
+                       startScript: String, storageKey: String, reply: @escaping (String?) -> Void)
     func closeBrowser(_ browserId: Int)
     func resizeBrowser(_ browserId: Int, width: Int, height: Int, scale: Double)
     /// Hidden: CEF stops layout, painting and animation frames (`was_hidden`).

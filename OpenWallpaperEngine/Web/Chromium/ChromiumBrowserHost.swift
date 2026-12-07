@@ -124,7 +124,7 @@ final class ChromiumBrowserHost: NSObject, ChromiumBrowserHostProtocol, @uncheck
     /// and nil when the browser exists, else the reason (main thread).
     @discardableResult
     func openBrowser(for client: ChromiumBrowserClient, url: URL, width: Int, height: Int, scale: Double,
-                     frameRate: Int, startScript: String,
+                     frameRate: Int, startScript: String, storageKey: String = "",
                      completion: @escaping @MainActor @Sendable (_ id: Int, _ error: String?) -> Void) -> Int {
         let id: Int = lock.withLock {
             let id = nextId
@@ -162,7 +162,7 @@ final class ChromiumBrowserHost: NSObject, ChromiumBrowserHostProtocol, @uncheck
                 return
             }
             helper.createBrowser(id, url: url.absoluteString, width: width, height: height, scale: scale,
-                                 frameRate: frameRate, startScript: startScript) { error in
+                                 frameRate: frameRate, startScript: startScript, storageKey: storageKey) { error in
                 if let error { fail(error) } else { DispatchQueue.main.async { completion(id, nil) } }
             }
         }
