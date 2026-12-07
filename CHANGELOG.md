@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
-- **Presets imported from Wallpaper Engine's config.json don't bring file or folder paths.** As with preset files and Share JSON, those paths are another computer's, and a web wallpaper may read what they name. ([#ISSUE_CFG](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/ISSUE_CFG))
+- **Presets imported from Wallpaper Engine's config.json don't bring file or folder paths.** As with preset files and Share JSON, those paths are another computer's, and a web wallpaper may read what they name. ([#700](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/700))
 
 ## [1.0.0-beta.29] - 2026-12-04
 
