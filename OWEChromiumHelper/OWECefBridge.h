@@ -64,8 +64,10 @@ void owe_cef_run(void);
 
 /// Opens a windowless browser numbered `browser_id` of `width`×`height` points at `scale` pixels
 /// per point. `start_script` runs in each new main-frame document before the page's scripts.
+/// Browsers with the same non-empty `storage_key` share website data kept in memory and apart from
+/// other keys'; NULL or empty uses the global context.
 int owe_cef_create_browser(int browser_id, const char *url, int width, int height, double scale, int frame_rate,
-                           const char *start_script, char *error, size_t error_size);
+                           const char *start_script, const char *storage_key, char *error, size_t error_size);
 void owe_cef_close_browser(int browser_id);
 void owe_cef_resize_browser(int browser_id, int width, int height, double scale);
 void owe_cef_set_hidden(int browser_id, int hidden);

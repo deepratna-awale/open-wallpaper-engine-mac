@@ -32,6 +32,7 @@
 #include "include/capi/cef_render_handler_capi.h"
 #include "include/capi/cef_render_process_handler_capi.h"
 #include "include/capi/cef_request_capi.h"
+#include "include/capi/cef_request_context_capi.h"
 #include "include/capi/cef_request_handler_capi.h"
 #include "include/capi/cef_resource_handler_capi.h"
 #include "include/capi/cef_resource_request_handler_capi.h"
@@ -125,6 +126,8 @@ typedef cef_process_message_t *(*process_message_create_fn)(const cef_string_t *
 typedef cef_v8_context_t *(*v8_current_context_fn)(void);
 typedef cef_v8_value_t *(*v8_create_function_fn)(const cef_string_t *, cef_v8_handler_t *);
 typedef cef_dictionary_value_t *(*dictionary_create_fn)(void);
+typedef cef_request_context_t *(*request_context_create_fn)(const cef_request_context_settings_t *,
+                                                          cef_request_context_handler_t *);
 typedef void *(*sandbox_initialize_fn)(int, char **);
 typedef void (*sandbox_destroy_fn)(void *);
 
@@ -144,6 +147,7 @@ static struct {
     v8_current_context_fn v8_current_context;
     v8_create_function_fn v8_create_function;
     dictionary_create_fn dictionary_create;
+    request_context_create_fn request_context_create;
 } cef;
 
 static void set_error(char *error, size_t size, NSString *message) {
@@ -182,6 +186,7 @@ static BOOL load_cef(NSString *frameworkDir, char *error, size_t errorSize) {
     OWE_RESOLVE(v8_current_context, "cef_v8_context_get_current_context")
     OWE_RESOLVE(v8_create_function, "cef_v8_value_create_function")
     OWE_RESOLVE(dictionary_create, "cef_dictionary_value_create")
+    OWE_RESOLVE(request_context_create, "cef_request_context_create_context")
 #undef OWE_RESOLVE
     // Must be the first call into libcef: it fixes the struct layouts both sides use.
     const char *hash = cef.api_hash(CEF_API_VERSION, 0);
@@ -786,6 +791,53 @@ OWE_BROWSER_COUNTING(resourceRequest)
 
 /// Open browsers by the app's number.
 static NSMutableDictionary<NSNumber *, NSValue *> *browsers;
+
+// MARK: - Website data per storage key (main thread)
+
+/// An in-memory request context per storage key, shared by the browsers opened with that key and
+/// released with the last of them: one wallpaper's localStorage, cookies and caches are never
+/// another's, although every local page has the same origin.
+static NSMutableDictionary<NSString *, NSValue *> *storageContexts;
+static NSMutableDictionary<NSString *, NSNumber *> *storageUsers;
+static NSMutableDictionary<NSNumber *, NSString *> *browserStorageKeys;
+
+/// The context for `key` (NULL for the global one), counting `browserId` as a user.
+static cef_request_context_t *acquire_storage_context(int browserId, NSString *key) {
+    if (!key.length) return NULL;
+    if (!storageContexts) {
+        storageContexts = [NSMutableDictionary dictionary];
+        storageUsers = [NSMutableDictionary dictionary];
+        browserStorageKeys = [NSMutableDictionary dictionary];
+    }
+    cef_request_context_t *context = storageContexts[key].pointerValue;
+    if (!context) {
+        cef_request_context_settings_t settings;
+        memset(&settings, 0, sizeof settings);
+        settings.size = sizeof settings; // no cache_path: kept in memory
+        context = cef.request_context_create(&settings, NULL);
+        if (!context) return NULL;
+        storageContexts[key] = [NSValue valueWithPointer:context];
+    }
+    storageUsers[key] = @(storageUsers[key].intValue + 1);
+    browserStorageKeys[@(browserId)] = key;
+    return context;
+}
+
+static void release_storage_context(int browserId) {
+    NSString *key = browserStorageKeys[@(browserId)];
+    if (!key) return;
+    [browserStorageKeys removeObjectForKey:@(browserId)];
+    int users = storageUsers[key].intValue - 1;
+    if (users > 0) {
+        storageUsers[key] = @(users);
+        return;
+    }
+    cef_request_context_t *context = storageContexts[key].pointerValue;
+    [storageUsers removeObjectForKey:key];
+    [storageContexts removeObjectForKey:key];
+    // A request context's ref count sits under its preference manager base.
+    if (context) release_ref(&context->base.base);
+}
 static NSTimer *pump;
 static int initializeStatus = -1; // -1 not tried, 0 running, 1 failed
 static NSString *initializeError;
@@ -917,6 +969,7 @@ static int CEF_CALLBACK life_span_on_before_popup(cef_life_span_handler_t *self,
 static void CEF_CALLBACK life_span_on_before_close(cef_life_span_handler_t *self, cef_browser_t *cefBrowser) {
     owe_browser *browser = OWE_BROWSER(self, lifeSpan);
     [browsers removeObjectForKey:@(browser->id)];
+    release_storage_context(browser->id);
     browser->closing = 1;
     OWE_RELEASE(browser->browser);
     browser->browser = NULL;
@@ -1117,7 +1170,7 @@ int owe_cef_initialize(const char *engine_bundle, const char *cache_dir, int no_
 }
 
 int owe_cef_create_browser(int browser_id, const char *url, int width, int height, double scale, int frame_rate,
-                           const char *start_script, char *error, size_t error_size) {
+                           const char *start_script, const char *storage_key, char *error, size_t error_size) {
     @autoreleasepool {
         if (initializeStatus != 0) {
             set_error(error, error_size, @"CEF isn't running");
@@ -1156,11 +1209,15 @@ int owe_cef_create_browser(int browser_id, const char *url, int width, int heigh
         // Recorded first: requests for the page may arrive before the call returns.
         browsers[@(browser_id)] = [NSValue valueWithPointer:browser];
         browser_add_ref(browser); // the reference CEF takes with the client
+        cef_request_context_t *context =
+            acquire_storage_context(browser_id, storage_key ? [NSString stringWithUTF8String:storage_key] : nil);
+        if (context) context->base.base.add_ref(&context->base.base); // the reference CEF takes with it
         browser->browser = cef.create_browser_sync(&windowInfo, &browser->client, &address, &browserSettings,
-                                                   extraInfo, NULL);
+                                                   extraInfo, context);
         cef.utf16_clear(&address);
         if (!browser->browser) {
             [browsers removeObjectForKey:@(browser_id)];
+            release_storage_context(browser_id);
             browser_release(browser);
             set_error(error, error_size, @"CEF didn't create the browser");
             return 1;
@@ -1277,7 +1334,7 @@ int owe_cef_start(const char *engine_bundle, const char *cache_dir, const char *
     owe_cef_callbacks phase1 = {.frame = phase1_frame};
     if (owe_cef_initialize(engine_bundle, cache_dir, no_sandbox, 0, &phase1, error, error_size) != 0) return 1;
     // Pixels as points at scale 1: the size asked for is the size painted.
-    return owe_cef_create_browser(0, url, width, height, 1, frame_rate, NULL, error, error_size);
+    return owe_cef_create_browser(0, url, width, height, 1, frame_rate, NULL, NULL, error, error_size);
 }
 
 void owe_cef_stop(void) {

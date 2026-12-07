@@ -17,6 +17,8 @@ final class ChromiumBrowserPage: NSObject, WebWallpaperPage, ChromiumBrowserClie
         var embedHTML: String?
         /// The user's files the page may read (`WebUserFiles`).
         var userFiles: WebUserFiles?
+        /// Whose website data the page uses (`WebWallpaperDataStore`); empty for CEF's global data.
+        var storageKey: String = ""
     }
 
     private let host: ChromiumBrowserHost
@@ -113,7 +115,8 @@ final class ChromiumBrowserPage: NSObject, WebWallpaperPage, ChromiumBrowserClie
         guard !closed, let content, let size else { return }
         let url = content.embedHTML != nil ? URL(string: ChromiumResourceServing.embedPageURL)! : content.url
         let id = host.openBrowser(for: self, url: url, width: size.width, height: size.height, scale: size.scale,
-                                  frameRate: frameRate, startScript: startScript) { [weak self] opened, error in
+                                  frameRate: frameRate, startScript: startScript,
+                                  storageKey: content.storageKey) { [weak self] opened, error in
             guard let error else { return }
             OWELog.error(.web, "Can't open \(url.lastPathComponent) in Chromium: \(error)")
             if let self, self.browserId == opened { self.browserId = nil }
