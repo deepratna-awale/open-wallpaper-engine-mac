@@ -77,7 +77,7 @@ final class WallpaperPresetsViewModel: ObservableObject {
         perform("import a preset from \(url.path)") {
             let data = try Data(contentsOf: url)
             do {
-                try store.importData(data)
+                try store.importData(data, dropping: pathKeys)
             } catch WallpaperPresetError.notAPresetFile {
                 try addShareJSON(String(decoding: data, as: UTF8.self), name: url.deletingPathExtension().lastPathComponent)
             }
@@ -96,6 +96,12 @@ final class WallpaperPresetsViewModel: ObservableObject {
     /// The wallpaper's `usershortcut` properties, which presets neither save nor change.
     private var userShortcutKeys: Set<String> {
         Set(definitions.values.filter { $0.type == SceneScriptUserProperties.Property.userShortcutType }.map(\.key))
+    }
+
+    /// The wallpaper's `file` and `directory` properties. A preset from a file or the clipboard
+    /// doesn't bring theirs: the paths are another Mac's, and a web page may read what they name.
+    private var pathKeys: Set<String> {
+        Set(definitions.values.filter { ["file", "directory"].contains($0.type) }.map(\.key))
     }
 
     // MARK: Wallpaper Engine's Share JSON
@@ -144,6 +150,7 @@ final class WallpaperPresetsViewModel: ObservableObject {
 
     private func addShareJSON(_ text: String, name: String) throws {
         let values = WallpaperEngineShareJSON.values(from: try WallpaperEngineShareJSON.decode(text), definitions: definitions)
+            .filter { !pathKeys.contains($0.key) }
         guard !values.isEmpty else { throw WallpaperPresetError.noMatchingProperties }
         try store.add(name: name, values: values)
     }

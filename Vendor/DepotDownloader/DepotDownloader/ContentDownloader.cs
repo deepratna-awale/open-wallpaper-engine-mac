@@ -96,6 +96,13 @@ namespace DepotDownloader
 
         static bool TestIsFileIncluded(string filename)
         {
+            // OWE: a manifest's file names are its uploader's; one outside the install folder is skipped.
+            if (!IsInsideInstallFolder(filename))
+            {
+                Console.WriteLine("Skipping {0}: outside the install folder", filename);
+                return false;
+            }
+
             if (!Config.UsingFileList)
                 return true;
 
@@ -115,6 +122,15 @@ namespace DepotDownloader
             }
 
             return false;
+        }
+
+        // OWE: whether `fileName` stays below the folder it is combined with: relative, with no `..`.
+        internal static bool IsInsideInstallFolder(string fileName)
+        {
+            if (string.IsNullOrEmpty(fileName) || Path.IsPathRooted(fileName))
+                return false;
+            var normalized = fileName.Replace('\\', '/');
+            return !normalized.StartsWith('/') && !normalized.Split('/').Contains("..");
         }
 
         static async Task<bool> AccountHasAccess(uint appId, uint depotId)
@@ -425,6 +441,13 @@ namespace DepotDownloader
             if (!CreateDirectories(appId, 0, out var installDir))
             {
                 Console.WriteLine("Error: Unable to create install directories!");
+                return;
+            }
+
+            // OWE: the file's name is its uploader's.
+            if (!IsInsideInstallFolder(fileName))
+            {
+                Console.WriteLine("Error: {0} is outside the install folder", fileName);
                 return;
             }
 
