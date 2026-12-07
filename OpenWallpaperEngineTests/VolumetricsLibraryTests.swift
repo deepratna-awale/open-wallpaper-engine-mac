@@ -296,14 +296,15 @@ final class VolumetricsLibraryTests: XCTestCase {
         let builder = try makeBuilder()
         var report = "scene\tshadows\tplanned\tskipped\n"
         for (id, expected) in Self.testSet.sorted(by: { $0.key < $1.key }) {
-            let (scene, directory) = try decodedScene(id)
+            let (scene, directory, readFile) = try loadedScene(id)
+            defer { Fixtures.removeStoredSettings(for: directory) }
             let lights = SceneContentLoader.lights(in: scene.objects, context: StaticContext())
             XCTAssertTrue(scene.general.projection.isPerspective, "\(id) is 3D")
             for (shadows, want) in [(GSLightingQuality.medium, expected.planned), (.disabled, expected.withoutShadows)] {
                 var settings = SceneRenderSettings()
                 settings.shadows = shadows
                 let plan = try SceneVolumetricsPlan.build(lights: lights, settings: settings,
-                                                          builder: builder.scoped(to: directory))
+                                                          builder: builder.scoped(readingWallpaper: readFile))
                 XCTAssertEqual(plan?.lights.map(\.id) ?? [], want, "\(id), shadows \(shadows)")
                 if shadows == .medium { XCTAssertEqual(plan?.skipped.map(\.id) ?? [], expected.skipped, id) }
                 for light in plan?.lights ?? [] {
@@ -328,10 +329,11 @@ final class VolumetricsLibraryTests: XCTestCase {
         let queue = try XCTUnwrap(device.makeCommandQueue())
         var report = "scene\tlight\tshape\tcamera inside\tlit texels\n"
         for (id, lightID) in [("3233200129", "24"), ("3453730450", "39")] {
-            let (scene, directory) = try decodedScene(id)
+            let (scene, directory, readFile) = try loadedScene(id)
+            defer { Fixtures.removeStoredSettings(for: directory) }
             let lights = SceneContentLoader.lights(in: scene.objects, context: StaticContext())
             let spatial = SceneSpatialContentBuilder(
-                readFile: { FileManager.default.contents(atPath: directory.appending(path: $0).path) },
+                readFile: readFile,
                 wallpaperName: id).build(scene, context: StaticContext())
             let camera = ScenePerspectiveCameraRig(spatial, values: StaticContext()).frameCamera(
                 SceneCameraRigInput(sceneSize: SIMD2(1920, 1080), aspect: 16.0 / 9, time: 0, deltaTime: 0))
@@ -340,7 +342,7 @@ final class VolumetricsLibraryTests: XCTestCase {
             settings.shadows = .disabled
             settings.volumetrics = .ultra
             let plan = try XCTUnwrap(try SceneVolumetricsPlan.build(lights: lights, settings: settings,
-                                                                    builder: builder.scoped(to: directory)))
+                                                                    builder: builder.scoped(readingWallpaper: readFile)))
             let object = try XCTUnwrap(scene.objects.first { $0.id.map(String.init) == lightID })
             XCTAssertNil(object.parent, "\(id) \(lightID) is at the root")
             let lightObject = try XCTUnwrap(lights.first { $0.id == lightID })
@@ -416,20 +418,23 @@ final class VolumetricsLibraryTests: XCTestCase {
         func userProperty(_ name: String) -> String? { nil }
     }
 
-    private func decodedScene(_ id: String) throws -> (WEScene, URL) {
-        let (directory, _) = try wallpaper(id)
-        let data = try XCTUnwrap(FileManager.default.contents(atPath: directory.appending(path: "scene.json").path),
-                                 "\(id): no loose scene.json")
-        return (try decodeTolerant(WEScene.self, from: data), directory)
+    /// The wallpaper's scene as the app reads it (the scene file in its package, or the loose one
+    /// without a package), and its own files read the same way.
+    private func loadedScene(_ id: String) throws -> (scene: WEScene, directory: URL, readFile: (String) -> Data?) {
+        let (directory, project) = try wallpaper(id)
+        let loader = SceneContentLoader(wallpaper: WEWallpaper(using: project, where: directory))
+        let scene = try XCTUnwrap(loader.loadedScene, "\(id): its scene didn't load")
+        return (scene, directory, { loader.wallpaperData(named: $0, wallpaperDir: directory) })
     }
 
     /// WE's assets and a wallpaper's own files, as the loader reads them.
     private struct Builder {
         let translator: ShaderVariantTranslator
 
-        func scoped(to directory: URL) -> SceneEffectPlanBuilder {
-            let roots = [directory, ShaderVariantTests.weAssets]
-            let read = { (path: String) in roots.lazy.compactMap { FileManager.default.contents(atPath: $0.appending(path: path).path) }.first }
+        func scoped(readingWallpaper readWallpaper: @escaping (String) -> Data?) -> SceneEffectPlanBuilder {
+            let read = { (path: String) in
+                readWallpaper(path) ?? FileManager.default.contents(atPath: ShaderVariantTests.weAssets.appending(path: path).path)
+            }
             return SceneEffectPlanBuilder(translator: translator, readFile: read, loadTexture: { name, _ in
                 guard let data = read("materials/\(name).tex") else { return nil }
                 let parser = TEXParser(data: data)
