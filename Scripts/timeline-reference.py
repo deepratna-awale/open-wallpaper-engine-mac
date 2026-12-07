@@ -609,8 +609,10 @@ def library_files(items=None):
             base = os.path.join(root, item)
             if not os.path.isdir(base) or (items is not None and item not in items):
                 continue
+            # Files only, as the test's walk takes them: a link to a Workshop item that isn't
+            # installed (contents/workshop/<id>) leads nowhere and is left out.
             files = sorted(os.path.relpath(os.path.join(d, f), base)
-                           for d, _, names in os.walk(base) for f in names)
+                           for d, _, names in os.walk(base) for f in names if os.path.isfile(os.path.join(d, f)))
             for rel in files:
                 if rel.endswith(".pkg"):
                     try:
