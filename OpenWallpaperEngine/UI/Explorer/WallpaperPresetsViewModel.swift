@@ -98,11 +98,7 @@ final class WallpaperPresetsViewModel: ObservableObject {
         Set(definitions.values.filter { $0.type == SceneScriptUserProperties.Property.userShortcutType }.map(\.key))
     }
 
-    /// The wallpaper's `file` and `directory` properties. A preset from a file or the clipboard
-    /// doesn't bring theirs: the paths are another Mac's, and a web page may read what they name.
-    private var pathKeys: Set<String> {
-        Set(definitions.values.filter { ["file", "directory"].contains($0.type) }.map(\.key))
-    }
+    private var pathKeys: Set<String> { WallpaperEngineShareJSON.pathKeys(in: definitions) }
 
     // MARK: Wallpaper Engine's Share JSON
 

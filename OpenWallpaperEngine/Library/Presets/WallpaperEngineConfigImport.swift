@@ -12,8 +12,9 @@ import Foundation
 ///
 /// The paths are absolute Windows paths with the user's name in them, so a wallpaper is matched
 /// only by its Workshop id, the folder after `431960`. The values are checked against the
-/// installed wallpaper's properties (`WallpaperEngineShareJSON.values`). Unknown fields are
-/// ignored; a file that isn't a config.json is an error.
+/// installed wallpaper's properties (`WallpaperEngineShareJSON.values`); file and folder paths are
+/// left out (`WallpaperEngineShareJSON.pathKeys`). Unknown fields are ignored; a file that isn't a
+/// config.json is an error.
 struct WallpaperEngineConfigImport {
     /// One wallpaper's presets as found in the file.
     struct Entry: Equatable {
@@ -113,10 +114,12 @@ struct WallpaperEngineConfigImport {
             }
             let identity = WallpaperSettingsIdentity.resolve(wallpaper, defaults: defaults)
             let definitions = WallpaperEngineShareJSON.definitions(in: wallpaper.wallpaperDirectory)
+            let pathKeys = WallpaperEngineShareJSON.pathKeys(in: definitions)
             let presets = store(identity)
             var added = 0
             for preset in entry.presets {
                 let values = WallpaperEngineShareJSON.values(from: preset.values, definitions: definitions)
+                    .filter { !pathKeys.contains($0.key) }
                 guard !values.isEmpty else { continue }
                 let name = preset.name?.trimmingCharacters(in: .whitespacesAndNewlines)
                 try presets.add(name: (name?.isEmpty ?? true) ? savedValuesName : name!, values: values)
