@@ -141,7 +141,7 @@ final class ChromiumHelperService: NSObject, ChromiumBrowserHelperProtocol, @unc
     }
 
     func createBrowser(_ browserId: Int, url: String, width: Int, height: Int, scale: Double, frameRate: Int,
-                       startScript: String, reply: @escaping (String?) -> Void) {
+                       startScript: String, storageKey: String, reply: @escaping (String?) -> Void) {
         let pixels = (Double(width) * scale, Double(height) * scale)
         guard width > 0, height > 0, scale > 0, scale <= 4,
               pixels.0 <= Double(ChromiumHelperIPC.maxDimension), pixels.1 <= Double(ChromiumHelperIPC.maxDimension) else {
@@ -153,7 +153,8 @@ final class ChromiumHelperService: NSObject, ChromiumBrowserHelperProtocol, @unc
         Self.onMain {
             var error = [CChar](repeating: 0, count: 512)
             let status = owe_cef_create_browser(Int32(browserId), url, Int32(width), Int32(height), scale,
-                                                Int32(max(1, min(frameRate, 240))), startScript, &error, error.count)
+                                                Int32(max(1, min(frameRate, 240))), startScript, storageKey,
+                                                &error, error.count)
             reply(status == 0 ? nil : String(cString: error))
         }
     }

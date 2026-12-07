@@ -206,6 +206,17 @@ final class ChromiumWebWallpaperBridgeTests: XCTestCase {
         XCTAssertEqual(helper.request(id, url: "owe-wallpaper://local/index.html", range: nil).status, 404)
     }
 
+    func testEachWallpaperOpensWithItsOwnWebsiteData() throws {
+        let viewModel = WebWallpaperViewModel(wallpaper: wallpaper, settings: GlobalSettingsViewModel())
+        let page = ChromiumBrowserPage(host: host, startScripts: [], frameRate: 30)
+        defer { page.close() }
+        viewModel.page = page
+        page.resize(width: 100, height: 100, scale: 1)
+        ChromiumWebWallpaperView.load(page, viewModel: viewModel)
+        waitUntil("the browser") { helper.created.count == 1 }
+        XCTAssertEqual(helper.created.first?.storageKey, WebWallpaperDataStore.identifier(for: folder).uuidString)
+    }
+
     func testFramesScriptResultsAndMouseInput() throws {
         let (page, _, id) = makePage()
         defer { page.close() }
@@ -375,6 +386,7 @@ private final class FakeBrowserHelper: NSObject, NSXPCListenerDelegate, Chromium
         let scale: Double
         let frameRate: Int
         let script: String
+        let storageKey: String
     }
 
     private let lock = NSLock()
@@ -475,10 +487,10 @@ private final class FakeBrowserHelper: NSObject, NSXPCListenerDelegate, Chromium
     }
 
     func createBrowser(_ browserId: Int, url: String, width: Int, height: Int, scale: Double, frameRate: Int,
-                       startScript: String, reply: @escaping (String?) -> Void) {
+                       startScript: String, storageKey: String, reply: @escaping (String?) -> Void) {
         lock.withLock {
             _created.append(Created(id: browserId, url: url, width: width, height: height, scale: scale,
-                                    frameRate: frameRate, script: startScript))
+                                    frameRate: frameRate, script: startScript, storageKey: storageKey))
         }
         reply(nil)
     }
