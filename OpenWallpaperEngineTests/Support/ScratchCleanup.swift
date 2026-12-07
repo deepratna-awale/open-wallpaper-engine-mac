@@ -1,12 +1,7 @@
 import Foundation
 
-/// Removes a test's scratch file or folder, if it is there; a failure to remove it is ignored.
-///
-/// For `defer` blocks on a throwing path. Built with Swift 6.2 (Xcode 26.3),
-/// `defer { try? FileManager.default.removeItem(at: url) }` replaces the error the function is
-/// already throwing with the removal's own when `url` was never made, so the test reports
-/// "couldn't be removed" instead of what went wrong. Nothing is thrown here, and nothing is
-/// attempted for a path that isn't there.
+/// Removes a test's scratch file or folder if it is there, ignoring a failure, so cleanup in a
+/// `defer` never hides the error the test is reporting.
 func removeScratch(_ url: URL) {
     guard FileManager.default.fileExists(atPath: url.path) else { return }
     do {
