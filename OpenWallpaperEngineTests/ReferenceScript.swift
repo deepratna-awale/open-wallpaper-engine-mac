@@ -44,7 +44,7 @@ enum ReferenceScript {
         guard FileManager.default.createFile(atPath: log.path, contents: nil) else {
             throw Failure(description: "can't create \(log.path)")
         }
-        defer { try? FileManager.default.removeItem(at: log) } // scratch cleanup
+        defer { removeScratch(log) }
         let handle = try FileHandle(forWritingTo: log)
         let process = Process()
         process.executableURL = python

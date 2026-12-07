@@ -60,7 +60,7 @@ struct TimelineLibraryExpectations {
             return
         }
         let output = FileManager.default.temporaryDirectory.appending(path: "owe-timeline-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: output) } // scratch cleanup
+        defer { removeScratch(output) }
         try ReferenceScript.run("timeline-reference.py",
                                 arguments: ["library", "--items", needsScript.sorted().joined(separator: ","),
                                             "--out", output.path],
