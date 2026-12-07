@@ -98,9 +98,28 @@ final class ThemeTintSyncTests: XCTestCase {
         XCTAssertEqual(seen.last, Color.accentColor, "no tint: the system accent")
 
         appAccent.themeTint = red
-        XCTAssertTrue(drawUntil(host) { seen.last == Color(themeColor: red) }, "the window's content takes the tint")
+        XCTAssertTrue(drawUntil(host) { seen.last.flatMap { Self.resolved($0, in: .aqua) }.map { Self.matches($0, red) } ?? false },
+                      "the window's content takes the tint, which already reads in light mode")
+        let dark = try XCTUnwrap(seen.last.flatMap { Self.resolved($0, in: .darkAqua) })
+        XCTAssertTrue(Self.matches(dark, red.readableAccent(for: .dark)), "and is made lighter to read in dark mode: \(dark)")
+        XCTAssertFalse(Self.matches(dark, red))
         appAccent.themeTint = nil
         XCTAssertTrue(drawUntil(host) { seen.last == Color.accentColor }, "and goes back to the system accent")
+    }
+
+    /// `color` as drawn in `appearance`.
+    private static func resolved(_ color: Color, in appearance: NSAppearance.Name) -> ThemeColor? {
+        var result: ThemeColor?
+        NSAppearance(named: appearance)?.performAsCurrentDrawingAppearance {
+            guard let rgb = NSColor(color).usingColorSpace(.sRGB) else { return }
+            result = ThemeColor(red: rgb.redComponent, green: rgb.greenComponent, blue: rgb.blueComponent)
+        }
+        return result
+    }
+
+    /// Whether `a` and `b` are the same colour to within one 8-bit step.
+    private static func matches(_ a: ThemeColor, _ b: ThemeColor) -> Bool {
+        max(abs(a.red - b.red), abs(a.green - b.green), abs(a.blue - b.blue)) <= 1.0 / 255
     }
 
     /// Lets SwiftUI update `host` until `done`, for up to 5 seconds.

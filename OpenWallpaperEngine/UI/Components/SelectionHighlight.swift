@@ -60,7 +60,7 @@ struct SelectionHighlight: ViewModifier {
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-        let color = accent.themeTint.map(Color.init(themeColor:)) ?? Color(nsColor: .controlAccentColor)
+        let color = accent.themeTint.map(Color.init(readableTint:)) ?? Color(nsColor: .controlAccentColor)
         content
             .overlay {
                 if isSelected {

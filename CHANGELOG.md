@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **Other Application Playing Audio sees every other app's sound.** With a web wallpaper on screen, sound from Safari and other apps built on WebKit was ignored, so wallpapers weren't muted or paused. Web, WebM video and Chromium wallpapers no longer count their own sound as another app's, which could mute them. The same goes for Application Rules' "is playing audio". ([#689](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/689))
+- **The theme's accent always reads.** When Theming tints Open Wallpaper Engine's windows with a wallpaper's colour, the links, labels, selection and filled buttons now keep that colour's hue but take the lightness that stands out from the window in light and dark mode (WCAG's 4.5:1 for text), with white button labels still readable on it. A pale or very dark colour used to all but vanish. ([#705](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/705))
+
 ### Security
 
 - **Each web wallpaper keeps its own saved data.** A web wallpaper's localStorage, cookies and caches are now its own, apart from every other web wallpaper's. What a web wallpaper saved on its own page before this version (a high score, a choice made in the page) starts over once. ([#699](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/699))
