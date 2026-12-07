@@ -83,7 +83,7 @@ Open Wallpaper Engine 是一款免费、开源的 macOS App，可播放和编辑
   <img src="../../docs/images/mcp-plugin.png" alt="MCP 服务器插件" width="720">
 
 - **电源**：屏幕锁定时墙纸会暂停，遵循 Wallpaper Engine 的 *笔记本电脑使用电池时* 规则，并可在使用电池或处于低电量模式时降至较低的画质预设和帧速率。
-- **主题颜色**：菜单栏、强调色以及着色的图标和文件夹会跟随墙纸的颜色变化；Open Wallpaper Engine 自己的窗口可以使用墙纸的准确颜色。
+- **主题颜色**：菜单栏、强调色以及着色的图标和文件夹会跟随墙纸的颜色变化；Open Wallpaper Engine 自己的窗口可以使用墙纸的颜色，并调整到在浅色和深色模式下都清晰可读的亮度。
 
   <img src="../../docs/images/theming.png" alt="主题颜色" width="720">
 

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.30] - 2026-12-07
+
 ### Fixed
 
 - **Other Application Playing Audio sees every other app's sound.** With a web wallpaper on screen, sound from Safari and other apps built on WebKit was ignored, so wallpapers weren't muted or paused. Web, WebM video and Chromium wallpapers no longer count their own sound as another app's, which could mute them. The same goes for Application Rules' "is playing audio". ([#689](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/689))

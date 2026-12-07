@@ -83,7 +83,7 @@ Open Wallpaper Engine은 Wallpaper Engine 배경화면(장면, 동영상, 웹)�
   <img src="../../docs/images/mcp-plugin.png" alt="MCP 서버 플러그인" width="720">
 
 - **전원**: 화면이 잠겨 있는 동안 배경화면이 일시 정지되고, Wallpaper Engine의 *노트북 배터리 사용 시* 규칙을 따르며, 배터리 또는 저전력 모드에서는 더 낮은 품질 프리셋과 프레임 속도로 낮출 수 있습니다.
-- **테마**: 메뉴 막대, 강조 색상, 색이 입혀진 아이콘과 폴더가 배경화면의 색상을 따라갑니다. Open Wallpaper Engine 자체의 윈도우에는 배경화면의 정확한 색상을 사용할 수 있습니다.
+- **테마**: 메뉴 막대, 강조 색상, 색이 입혀진 아이콘과 폴더가 배경화면의 색상을 따라갑니다. Open Wallpaper Engine 자체의 윈도우에는 배경화면의 색상을 라이트 모드와 다크 모드 모두에서 잘 읽히는 밝기로 사용할 수 있습니다.
 
   <img src="../../docs/images/theming.png" alt="테마" width="720">
 
