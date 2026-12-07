@@ -95,7 +95,7 @@ final class ProcessAudioOutputWatch: @unchecked Sendable {
         }
         for object in current where processes[object] == nil {
             // A process that quit between the list and these reads has no pid: skip it.
-            guard let pid = CoreAudioProcessObjects.pid(of: object), pid != ownPID else { continue }
+            guard let pid = CoreAudioProcessObjects.pid(of: object), !ProcessResponsibility.belongs(pid, to: ownPID) else { continue }
             let listener: AudioObjectPropertyListenerBlock = { [weak self] _, _ in self?.refreshProcess(object) }
             var address = CoreAudioProcessObjects.address(kAudioProcessPropertyIsRunningOutput)
             let status = AudioObjectAddPropertyListenerBlock(object, &address, queue, listener)
