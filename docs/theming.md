@@ -88,8 +88,8 @@ integer, and there is no custom accent. So Accent Color has two choices (`Themin
   - **Multicolor** (`multicolor`): `AppleAccentColor` is removed, which is System Settings'
     Multicolor, so each app uses its own accent (an app without one shows Blue).
 - **Open Wallpaper Engine's Accent** (`appAccent`), the accent of the app's own windows:
-  - **Exact Wallpaper Color** (`themeColor`, the default): the colour itself, which the palette
-    can't show (`ThemingSettings.appTint`).
+  - **Exact Wallpaper Color** (`themeColor`, the default): the colour's own hue, which the palette
+    can't show (`ThemingSettings.appTint`), at a lightness that reads (below).
   - **Follow System Accent** (`system`): the system accent, as other apps show it.
 
 The text highlight colour does take a custom colour (`Other`), so with either choice it is set to
@@ -102,6 +102,11 @@ Wi-Fi, Scene Edit / Export and the Wallpaper Editor)
 applies `appAccentTint()` (`AppAccentTint`), which sets `.tint` (buttons, switches, sliders, links,
 progress) and `appAccentColor` (`OWEInspectorKit`), which the app's own selection marks, gizmos and
 indicators draw with instead of `Color.accentColor`; `SelectionHighlight` reads the tint too.
+The tint is made readable per appearance (`Color(readableTint:)`,
+`ThemeColor.readableAccent(for:)`): a colour too light or too dark for the window is lightened or
+darkened in OKLab, keeping its hue, until text in it has WCAG's 4.5:1 against the window (white in
+light mode, #1E1E1E in dark mode) and white labels on it at least 4.5:1 in light mode and 3:1 in dark
+mode (filled buttons); a colour that already reads is left as it is.
 Without a tint (Theming or Accent Color off, Follow System Accent, or no colour) they are the system
 accent, as before. The Wallpaper Editor runs in its own process: the app keeps the tint in the
 defaults both share (`ThemingAppTint`, "r g b") and posts `themeTintDidChange` on the process
