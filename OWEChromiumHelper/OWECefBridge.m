@@ -835,7 +835,8 @@ static void release_storage_context(int browserId) {
     cef_request_context_t *context = storageContexts[key].pointerValue;
     [storageUsers removeObjectForKey:key];
     [storageContexts removeObjectForKey:key];
-    OWE_RELEASE(context);
+    // A request context's ref count sits under its preference manager base.
+    if (context) release_ref(&context->base.base);
 }
 static NSTimer *pump;
 static int initializeStatus = -1; // -1 not tried, 0 running, 1 failed
@@ -1210,7 +1211,7 @@ int owe_cef_create_browser(int browser_id, const char *url, int width, int heigh
         browser_add_ref(browser); // the reference CEF takes with the client
         cef_request_context_t *context =
             acquire_storage_context(browser_id, storage_key ? [NSString stringWithUTF8String:storage_key] : nil);
-        if (context) context->base.add_ref(&context->base); // the reference CEF takes with it
+        if (context) context->base.base.add_ref(&context->base.base); // the reference CEF takes with it
         browser->browser = cef.create_browser_sync(&windowInfo, &browser->client, &address, &browserSettings,
                                                    extraInfo, context);
         cef.utf16_clear(&address);
