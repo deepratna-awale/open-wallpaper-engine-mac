@@ -83,7 +83,7 @@ Open Wallpaper Engine est une app macOS gratuite et open source qui lit et modif
   <img src="../../docs/images/mcp-plugin.png" alt="Plug-in Serveur MCP" width="720">
 
 - **Énergie** : les fonds d’écran se mettent en pause quand l’écran est verrouillé, suivent la règle *Portable sur batterie* de Wallpaper Engine, et peuvent passer à un préréglage de qualité et à une fréquence d’images plus bas sur batterie ou en mode Économie d’énergie.
-- **Thème de couleur** : la barre des menus, la couleur d’accentuation ainsi que les icônes et les dossiers teintés suivent la couleur du fond d’écran ; les fenêtres d’Open Wallpaper Engine peuvent utiliser la couleur exacte.
+- **Thème de couleur** : la barre des menus, la couleur d’accentuation ainsi que les icônes et les dossiers teintés suivent la couleur du fond d’écran ; les fenêtres d’Open Wallpaper Engine peuvent utiliser cette couleur, avec une luminosité qui reste lisible en mode clair comme en mode sombre.
 
   <img src="../../docs/images/theming.png" alt="Thème de couleur" width="720">
 

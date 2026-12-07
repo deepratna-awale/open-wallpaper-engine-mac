@@ -44,7 +44,7 @@ Everything Open Wallpaper Engine does, by area. The [README](../README.md) has t
 
 ### Theme macOS
 
-Settings › General › **Theming** lets the menu bar (a tint that fades out below it), the accent and highlight colours, tinted icons and folders follow the scheme colour of the wallpaper on the main display, and restores your own colours when it's turned off. macOS has only eight accent colours, so you choose whether the system accent becomes the nearest of them or Multicolor; Open Wallpaper Engine's own windows can use the exact colour. [docs/theming.md](theming.md)
+Settings › General › **Theming** lets the menu bar (a tint that fades out below it), the accent and highlight colours, tinted icons and folders follow the scheme colour of the wallpaper on the main display, and restores your own colours when it's turned off. macOS has only eight accent colours, so you choose whether the system accent becomes the nearest of them or Multicolor; Open Wallpaper Engine's own windows can use the colour itself, made as light or as dark as it needs to be for text to read in light and dark mode. [docs/theming.md](theming.md)
 
 ### Control from MCP Clients
 
@@ -94,7 +94,7 @@ Install the **MCP Server** plugin in *Settings › Plugins* and MCP clients (AI 
 - Scripts can create layers, particle systems and sounds, move the fog, drive bloom, pose puppets and models, play animation layers' own timelines, and run an effect's functions (`executeMaterialFunction`).
 - **Now Playing** — scenes and web wallpapers receive the current track and playback state (macOS 15.4 or later). The **Media blocklist** (Settings › Optimizations › Audio) hides chosen apps' media from wallpapers.
 - **Web wallpaper devtools** (Settings › Optimizations › Developer Tools, off by default, for the session only): Safari's Web Inspector for WebKit pages, Chromium's DevTools on 127.0.0.1:9222 for Chromium ones.
-- Web wallpapers receive their user properties and live audio. Dropdown values reach the page with the type their author gave them. Folder (`directory`) properties hand the page the folder's pictures or videos, all of them and each change (`fetchall`) or one at random on request (`ondemand`), and pages open chosen files as `'file:///' + path` in both web engines. A page reads only the files and folders you choose in Details: a path the wallpaper, a Workshop preset item, an imported preset or Share JSON names is never readable. A page stays on the wallpaper, as in Wallpaper Engine: it can't load another website in its place, while embedded players (YouTube, Vimeo) still play.
+- Web wallpapers receive their user properties and live audio. Dropdown values reach the page with the type their author gave them. Folder (`directory`) properties hand the page the folder's pictures or videos, all of them and each change (`fetchall`) or one at random on request (`ondemand`), and pages open chosen files as `'file:///' + path` in both web engines. A page reads only the files and folders you choose in Details: a path the wallpaper, a Workshop preset item, an imported preset, Share JSON or Wallpaper Engine's config.json names is never readable. Each web wallpaper keeps its own saved data (localStorage, cookies, caches), apart from every other web wallpaper's, in both engines. A page stays on the wallpaper, as in Wallpaper Engine: it can't load another website in its place, while embedded players (YouTube, Vimeo) still play.
 
 ### Audio
 - The audio spectrum is computed the way Wallpaper Engine computes it, in stereo.
@@ -128,7 +128,7 @@ Install the **MCP Server** plugin in *Settings › Plugins* and MCP clients (AI 
 ### Screen saver, lock screen & theming
 - **Screen saver** — a plugin installs a macOS screen saver that draws your wallpaper live while it runs, with nothing recorded: scenes, videos, and web and WebM wallpapers through the Chromium engine. With **Screen Saver Same as Wallpaper** (Settings › General, on by default) each display's screen saver shows that display's own wallpaper; **Set as Screen Saver** in a wallpaper's menu, or Scene Edit / Export's Screen Saver tab with your own layer and property choices, sets one instead. When the app isn't running, the screen saver starts it in the background ([docs/screen-saver.md](screen-saver.md)).
 - **Lock screen** — each display's desktop picture, which the lock screen shows, is a picture of its wallpaper.
-- **Theming** — the menu bar, accent, tinted icons and folders follow the wallpaper's colour, and the app's own windows can use the exact colour ([docs/theming.md](theming.md)).
+- **Theming** — the menu bar, accent, tinted icons and folders follow the wallpaper's colour, and the app's own windows can use the colour itself, kept readable ([docs/theming.md](theming.md)).
 
 ### Workshop & library
 - Wallpaper Engine's Workshop filters: Show Only, a resolution filter, genres combined with AND/OR, a Wallpaper/Preset category, and tags on every card.

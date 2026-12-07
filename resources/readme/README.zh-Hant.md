@@ -83,7 +83,7 @@ Open Wallpaper Engine 是一款免費、開源的 macOS App，可播放與編輯
   <img src="../../docs/images/mcp-plugin.png" alt="MCP 伺服器外掛" width="720">
 
 - **電源**：螢幕鎖定時背景圖片會暫停，遵循 Wallpaper Engine 的 *筆記型電腦使用電池時* 規則，並可在使用電池或處於低耗電模式時降至較低的畫質預設與畫面播放速率。
-- **主題顏色**：選單列、強調色以及著色的圖像與檔案夾會跟隨背景圖片的顏色變化；Open Wallpaper Engine 自己的視窗可以使用背景圖片的準確顏色。
+- **主題顏色**：選單列、強調色以及著色的圖像與檔案夾會跟隨背景圖片的顏色變化；Open Wallpaper Engine 自己的視窗可以使用背景圖片的顏色，並調整到在淺色和深色模式下都清晰易讀的亮度。
 
   <img src="../../docs/images/theming.png" alt="主題顏色" width="720">
 
