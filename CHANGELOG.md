@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Effects never start at full size.** With Effect Detail at Match Display, a layer's effects now run at its size on screen from the first frame. They used to start at the image's full size for about two seconds, and those buffers then stayed in memory for another minute (about 110 MB on a 4K scene). ([#710](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/710))
+
 ## [1.0.0-beta.30] - 2026-12-07
 
 ### Fixed
