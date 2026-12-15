@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **Scenes use far less memory while they play.** A scene's files are now mapped from disk instead of copied into memory, so macOS can drop and reload them as it needs. A scene made of loose files (Elaina day/night) went from 835 MB to about 390 MB, and a library on an external drive no longer keeps each playing scene's whole `scene.pkg` in memory. ([#709](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/709))
+- **Scenes use far less memory while they play.** A scene's files are now mapped from disk instead of copied into memory, so macOS can drop and reload them as it needs. A scene made of loose files (Elaina day/night) went from 835 MB to 380–450 MB, and a library on an external drive no longer keeps each playing scene's whole `scene.pkg` in memory. ([#709](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/709))
 
 ## [1.0.0-beta.30] - 2026-12-07
 
