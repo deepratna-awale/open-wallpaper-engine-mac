@@ -74,6 +74,47 @@ final class AssetPathResolverTests: XCTestCase {
         XCTAssertThrowsError(try AssetPathResolver.readRegularFile(at: wallpaper.appending(path: "materials")))
     }
 
+    func testReadRegularFileReadsAnEmptyFile() throws {
+        let empty = wallpaper.appending(path: "materials/empty.json")
+        try Data().write(to: empty)
+        XCTAssertEqual(try AssetPathResolver.readRegularFile(at: empty), Data())
+    }
+
+    /// A big asset (a video texture) is mapped, not copied into the heap: reading it barely grows the
+    /// process's footprint, and its bytes are all there.
+    func testReadRegularFileMapsTheFileInsteadOfCopyingIt() throws {
+        let big = wallpaper.appending(path: "materials/big.tex")
+        let count = 64 << 20
+        var bytes = Data(count: count)
+        bytes.withUnsafeMutableBytes { (raw: UnsafeMutableRawBufferPointer) in
+            for index in stride(from: 0, to: count, by: 4096) { raw[index] = UInt8(truncatingIfNeeded: index >> 12) }
+        }
+        try bytes.write(to: big)
+        bytes = Data()
+
+        let before = Self.footprint()
+        let data = try AssetPathResolver.readRegularFile(at: big)
+        var sum = 0
+        data.withUnsafeBytes { (raw: UnsafeRawBufferPointer) in
+            for index in stride(from: 0, to: raw.count, by: 4096) { sum &+= Int(raw[index]) }
+        }
+        let grown = Self.footprint() - before
+
+        XCTAssertEqual(data.count, count)
+        XCTAssertEqual(data[data.startIndex + 4096 * 300], UInt8(truncatingIfNeeded: 300))
+        XCTAssertEqual(sum, (0..<(count / 4096)).reduce(0) { $0 &+ Int(UInt8(truncatingIfNeeded: $1)) })
+        XCTAssertLessThan(grown, 16 << 20, "a 64 MB read grew the footprint by \(grown >> 20) MB")
+    }
+
+    private static func footprint() -> Int {
+        var info = task_vm_info_data_t()
+        var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<integer_t>.size)
+        let result = withUnsafeMutablePointer(to: &info) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count) }
+        }
+        return result == KERN_SUCCESS ? Int(info.phys_footprint) : 0
+    }
+
     func testWEAssetsLookupStaysInsideTheAssetsFolder() {
         XCTAssertNotNil(WallpaperEngineAssets.locate(["missing.json", "materials/sub/a.json"], in: [wallpaper]))
         XCTAssertNil(WallpaperEngineAssets.locate(["materials/linked.json", "../outside/other.json"], in: [wallpaper]))

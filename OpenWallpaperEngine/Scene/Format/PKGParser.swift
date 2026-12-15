@@ -77,7 +77,9 @@ final class PKGParser: Sendable {
     }
 
     convenience init(url: URL, magic: String = "PKGV") throws {
-        let data = try Data(contentsOf: url, options: .mappedIfSafe)
+        // Always mapped: `.mappedIfSafe` reads the whole package into memory when it isn't on the
+        // boot volume (a library on an external drive), where mapping costs nothing.
+        let data = try Data(contentsOf: url, options: .alwaysMapped)
         try self.init(data: data, magic: magic)
     }
 
