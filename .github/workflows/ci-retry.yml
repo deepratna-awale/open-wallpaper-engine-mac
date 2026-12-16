@@ -1,0 +1,43 @@
+name: CI retry
+
+# GitHub gives up on a job that no hosted macOS runner picks up within about 15 minutes, and
+# fails the run with "The job was not acquired by Runner of type hosted". That says nothing about
+# the change, so such a run's failed and cancelled jobs are run again, twice at most. A run that
+# failed for any other reason is left as it is.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  actions: write # to re-run the jobs
+  checks: read # to read the jobs' annotations
+
+jobs:
+  retry:
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt < 3
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Re-run jobs that no runner picked up
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: |
+          set -euo pipefail
+          # Jobs that never started: no runner and no steps.
+          ids=$(gh api "repos/$REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs?per_page=100" --jq \
+            '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled")
+                     | select((.runner_id // 0) == 0 and (.steps | length) == 0) | .id')
+          for id in $ids; do
+            if gh api "repos/$REPO/check-runs/$id/annotations" --jq '.[].message' \
+                | grep -q "was not acquired by Runner"; then
+              echo "Job $id was never picked up by a runner; running attempt $ATTEMPT's failed jobs again" \
+                | tee -a "$GITHUB_STEP_SUMMARY"
+              gh api -X POST "repos/$REPO/actions/runs/$RUN_ID/rerun-failed-jobs" > /dev/null
+              exit 0
+            fi
+          done
+          echo "Attempt $ATTEMPT failed for another reason; not running it again" >> "$GITHUB_STEP_SUMMARY"
