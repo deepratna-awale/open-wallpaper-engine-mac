@@ -58,8 +58,13 @@
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12M6 11l6 6 6-6M5 20h14"/></svg>
       <span><strong id="count-n"></strong> downloads</span></a></p>
-    <img class="hero-shot" src="screenshots/live-snowy-plains.jpg" width="1600" height="900"
-         alt="The Snowy Plains scene wallpaper running on a Mac desktop: a snow-covered cabin at sunset with falling snow.">
+    <video class="hero-shot" id="hero-video" width="1280" height="720" autoplay muted loop playsinline preload="metadata"
+           poster="media/wallpapers-in-motion.png" aria-label="A scene wallpaper running live on a Mac desktop: a Nissan GT-R parked on a wet airfield in falling rain.">
+      <source src="media/wallpapers-in-motion.webm" type="video/webm">
+      <source src="media/wallpapers-in-motion.mp4" type="video/mp4">
+      <img src="screenshots/live-snowy-plains.jpg" width="1600" height="900"
+           alt="The Snowy Plains scene wallpaper running on a Mac desktop: a snow-covered cabin at sunset with falling snow.">
+    </video>
   </header>
 
   <section class="band alt" id="types" aria-labelledby="types-h">
@@ -494,6 +499,15 @@
     root.dataset.theme = next;
     try { localStorage.setItem("theme", next); } catch (_) {}
   });
+})();
+
+// The hero clip stays still for viewers who ask for reduced motion.
+(() => {
+  const v = document.getElementById("hero-video");
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+  const apply = () => { if (reduce.matches) { v.pause(); v.removeAttribute("autoplay"); } else { v.play().catch(() => {}); } };
+  apply();
+  reduce.addEventListener("change", apply);
 })();
 
 // Screenshot gallery: a click opens the full image in a dialog.
