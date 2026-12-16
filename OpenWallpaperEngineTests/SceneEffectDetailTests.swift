@@ -19,10 +19,11 @@ final class SceneEffectDetailTests: XCTestCase {
         XCTAssertEqual(SceneEffectDetail.copySize(SIMD2(2760, 4466), scale: 1), SIMD2(2760, 4466))
     }
 
-    func testTheScaleGrowsAtOnceAndShrinksOnlyAfterStayingSmaller() {
+    func testTheScaleStartsAtTheFootprintGrowsAtOnceAndShrinksOnlyAfterStayingSmaller() {
         var scale = SceneEffectDetail.Scale()
-        XCTAssertEqual(scale.update(needed: 0.24), 1, "starts whole; shrinking waits")
+        XCTAssertEqual(scale.update(needed: 0.5), 0.5, "the first frame takes the footprint: no full-size chain first")
         for _ in 1..<(SceneEffectDetail.shrinkFrames - 1) { _ = scale.update(needed: 0.24) }
+        XCTAssertEqual(scale.update(needed: 0.24), 0.5, "shrinking waits for shrinkFrames frames")
         XCTAssertEqual(scale.update(needed: 0.24), 0.25, "after shrinkFrames frames at under shrinkRatio")
         XCTAssertEqual(scale.update(needed: 0.4), 0.4375, "grows the same frame")
         for _ in 0..<200 { _ = scale.update(needed: 0.36) }

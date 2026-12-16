@@ -11,6 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **An iPad app.** Open Wallpaper Engine for iPad plays video and web wallpapers full screen, imported from the Files app, with an ambient mode that shows the last wallpaper when the iPad sits untouched with the app open. iPadOS doesn't let apps set the Home Screen or Lock Screen wallpaper; the Mac app's Live Photo export is the moving Lock Screen it allows. Scene wallpapers come in a later version. ([#715](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/715))
 
+### Changed
+
+- **Scenes use far less memory while they play.** A scene's files are now mapped from disk instead of copied into memory, so macOS can drop and reload them as it needs. A scene made of loose files (Elaina day/night) went from 835 MB to 380–450 MB, and a library on an external drive no longer keeps each playing scene's whole `scene.pkg` in memory. ([#709](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/709))
+- **Effects never start at full size.** With Effect Detail at Match Display, a layer's effects now run at its size on screen from the first frame. They used to start at the image's full size for about two seconds, and those buffers then stayed in memory for another minute (about 110 MB on a 4K scene). ([#710](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/710))
+
 ## [1.0.0-beta.30] - 2026-12-07
 
 ### Fixed

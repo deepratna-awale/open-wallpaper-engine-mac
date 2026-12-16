@@ -130,16 +130,19 @@ jobs:
           esac
           echo "Test classes: $summary" >> "$GITHUB_STEP_SUMMARY"
 
-  # Builds the app and the test bundle once; every test shard runs that build without recompiling.
-  # A build of the same sources from an earlier run is reused instead: the push to main after a
-  # merge has the very sources its pull request built (the gate keeps a pull request up to date
-  # with main), so main tests that build rather than spending 20 minutes compiling it again. The
-  # Actions cache can't carry it over, as main can't read a pull request's cache; the products
-  # artifact can.
+  # Builds the app and the test bundle, then runs the tests and the local packages' own tests on
+  # the same Mac, so a run waits for one macOS runner rather than several at once. Splitting the
+  # suite across runners saved a few minutes of testing but cost a queue wait per runner, and
+  # GitHub's macOS runners are often all busy.
+  # A build of the same sources from an earlier run is reused instead of compiled: the push to
+  # main after a merge has the very sources its pull request built (the gate keeps a pull request
+  # up to date with main), so main tests that build rather than spending 20 minutes compiling it
+  # again. The Actions cache can't carry it over, as main can't read a pull request's cache; the
+  # products artifact can.
   build:
-    needs: gate
+    needs: [gate, plan]
     runs-on: macos-26
-    timeout-minutes: 45
+    timeout-minutes: 90
     permissions:
       contents: read
       actions: read # to find and download another run's products
@@ -186,7 +189,7 @@ jobs:
 
       - name: Find a build of these sources from another run
         # Only from runs of this repository's own branches: a fork's pull request could upload
-        # anything under that name, and main's asset shards run the products with the steam-ci
+        # anything under that name, and main's asset tests run the products with the steam-ci
         # secrets.
         id: reuse
         if: steps.dd.outputs.cache-hit != 'true'
@@ -253,30 +256,30 @@ jobs:
         with:
           name: xcodebuild-log
           path: xcodebuild.log
+          if-no-files-found: ignore
 
-  # The suite in three shards, split by test class. Each shard runs its parallel classes, then its
-  # serial ones.
-  test:
-    name: build-and-test (${{ matrix.shard }}/${{ strategy.job-total }})
-    needs: [plan, build]
-    if: needs.plan.outputs.selection != 'none'
-    runs-on: macos-26
-    timeout-minutes: 45
-    permissions:
-      contents: read
-      actions: read # to download the products of the run the build reused
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The earlier run's build, when this run reused it.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: steps.reuse.outputs.run-id
+        with:
+          name: ${{ steps.name.outputs.artifact }}
+          run-id: ${{ steps.reuse.outputs.run-id }}
+          github-token: ${{ github.token }}
 
-      - id: xcode
-        uses: ./.github/actions/select-xcode
+      - name: Find the test build
+        run: |
+          if [[ -n "$REUSED" ]]; then
+            mkdir -p build/DerivedData && tar -C build/DerivedData -xzf products.tgz
+          fi
+          runs=("$PWD"/build/DerivedData/Build/Products/*.xctestrun)
+          [[ -f "${runs[0]}" ]] || { echo "::error::no .xctestrun in the test build"; exit 1; }
+          echo "XCTESTRUN=${runs[0]}" >> "$GITHUB_ENV"
+          python3 Scripts/ci-test-summary.py --env >> "$GITHUB_STEP_SUMMARY"
+        env:
+          REUSED: ${{ steps.reuse.outputs.run-id }}
 
       - name: Test the release scripts
-        if: matrix.shard == 1
+        if: needs.plan.outputs.selection != 'none'
         run: |
           set -euo pipefail
           bash Scripts/release/test-release-version.sh
@@ -284,23 +287,9 @@ jobs:
           python3 Scripts/test_steam_totp.py
           for f in Scripts/release/*.sh Scripts/*.sh; do bash -n "$f"; done
 
-      # This run's build, or the earlier run's that it reused.
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: ${{ needs.build.outputs.artifact }}
-          run-id: ${{ needs.build.outputs.run-id }}
-          github-token: ${{ needs.build.outputs.run-id && github.token || '' }}
-
-      - name: Unpack the test build
-        run: |
-          mkdir -p build/DerivedData && tar -C build/DerivedData -xzf products.tgz
-          runs=("$PWD"/build/DerivedData/Build/Products/*.xctestrun)
-          echo "XCTESTRUN=${runs[0]}" >> "$GITHUB_ENV"
-          python3 Scripts/ci-test-summary.py --env >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Check that the shards cover every test class
+      - name: Check that the test plan covers every test class
         # -only-testing runs only the classes ci-test-plan.py finds; compare with the test bundle.
-        if: matrix.shard == 1
+        if: needs.plan.outputs.selection != 'none'
         run: |
           mkdir -p build
           xcodebuild test-without-building -xctestrun "$XCTESTRUN" -destination platform=macOS \
@@ -311,24 +300,25 @@ jobs:
 
       # Only the fixtures' shaders (the project's own) are translated here, so the cache is plain.
       - id: shadercache
+        if: needs.plan.outputs.selection != 'none'
         uses: ./.github/actions/shader-cache
         with:
           mode: restore
           xcode-version: ${{ steps.xcode.outputs.version }}
 
       - name: Test
+        id: test
+        if: needs.plan.outputs.selection != 'none'
         env:
           SELECTION: ${{ needs.plan.outputs.selection }}
-          SHARD: ${{ matrix.shard }}
-          SHARDS: ${{ strategy.job-total }}
         run: |
           mkdir -p build
-          python3 Scripts/ci-test-plan.py shard --index "$SHARD" --count "$SHARDS" --select "$SELECTION" > build/classes.txt
-          echo "Shard $SHARD: $(wc -l < build/classes.txt | tr -d ' ') test classes" >> "$GITHUB_STEP_SUMMARY"
+          python3 Scripts/ci-test-plan.py shard --index 1 --count 1 --select "$SELECTION" > build/classes.txt
+          echo "$(wc -l < build/classes.txt | tr -d ' ') test classes" >> "$GITHUB_STEP_SUMMARY"
           Scripts/ci-run-tests.sh "$XCTESTRUN" build/classes.txt build/results
 
       - name: List the test durations
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.test.outcome != 'skipped' && hashFiles('build/results/*.xcresult') != '' }}
         run: |
           python3 Scripts/ci-test-durations.py --phases build/results/phases --csv build/durations.csv \
             build/results/parallel.xcresult build/results/serial.xcresult >> "$GITHUB_STEP_SUMMARY"
@@ -337,13 +327,13 @@ jobs:
         if: ${{ !cancelled() && hashFiles('build/durations.csv') != '' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: test-durations-${{ matrix.shard }}
+          name: test-durations
           path: build/durations.csv
           retention-days: 30
 
-      # One shard saves, on main, what the run translated and compiled.
+      # On main, what the run translated and compiled.
       - uses: ./.github/actions/shader-cache
-        if: success() && matrix.shard == 1 && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: success() && steps.test.outcome == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main'
         with:
           mode: save
           xcode-version: ${{ steps.xcode.outputs.version }}
@@ -352,53 +342,30 @@ jobs:
       - name: List the failing tests
         # Parallel runs print only "failed" per test; the result bundles hold the assertion text.
         # It goes to the log and the job summary.
-        if: failure()
+        if: failure() && steps.test.outcome == 'failure'
         run: python3 Scripts/ci-test-summary.py build/results/parallel.xcresult build/results/serial.xcresult | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Upload the results
-        if: failure()
+        if: failure() && steps.test.outcome == 'failure'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: test-results-${{ matrix.shard }}
+          name: test-results
           path: build/results
           retention-days: 7
 
-  # The local packages' own tests (Packages/*), which the app's test bundle doesn't hold.
-  packages:
-    needs: gate
-    runs-on: macos-26
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - id: xcode
-        uses: ./.github/actions/select-xcode
-
+      # The local packages' own tests (Packages/*), which the app's test bundle doesn't hold. They
+      # use AppKit, CoreGraphics and simd, so they need macOS too.
       - name: Test the packages
+        if: ${{ !cancelled() }}
         run: |
           set -o pipefail
           for package in Packages/*/; do
             swift test --package-path "$package" --scratch-path "build/packages/$(basename "$package")"
           done
 
-  # The iPad app (OpenWallpaperEngineiPad), built for the simulator, unsigned. It has no tests yet.
-  ipad:
-    needs: gate
-    runs-on: macos-26
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - id: xcode
-        uses: ./.github/actions/select-xcode
-
-      - name: Restore the Swift packages
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: build/SourcePackages
-          key: spm-${{ steps.xcode.outputs.version }}-${{ hashFiles('OpenWallpaperEngine.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
-
+      # The iPad app (OpenWallpaperEngineiPad), for the simulator and unsigned. It has no tests yet.
       - name: Build the iPad app
+        if: ${{ !cancelled() }}
         run: |
           set -o pipefail
           xcodebuild build \
@@ -406,40 +373,27 @@ jobs:
             -scheme OpenWallpaperEngineiPad \
             -configuration Debug \
             -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath build/DerivedData \
+            -derivedDataPath build/DerivedData-iPad \
             -clonedSourcePackagesDirPath build/SourcePackages \
             CODE_SIGNING_ALLOWED=NO \
             COMPILER_INDEX_STORE_ENABLE=NO | tee xcodebuild-ipad.log
 
-      - name: Upload log
-        if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: xcodebuild-ipad-log
-          path: xcodebuild-ipad.log
-          retention-days: 7
-
-  # The required status check: passes only when the build, every shard, the packages and the iPad
-  # app passed (or no test class had to run).
+  # The required status check: passes only when the build, the tests and the packages passed (or
+  # no test class had to run).
   build-and-test:
-    needs: [gate, plan, build, test, packages, ipad]
+    needs: [gate, plan, build]
     if: ${{ !cancelled() && needs.gate.result != 'skipped' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Check the shards
+      - name: Check the build and tests
         env:
           GATE: ${{ needs.gate.result }}
           PLAN: ${{ needs.plan.result }}
           BUILD: ${{ needs.build.result }}
-          TEST: ${{ needs.test.result }}
-          PACKAGES: ${{ needs.packages.result }}
-          IPAD: ${{ needs.ipad.result }}
-          SELECTION: ${{ needs.plan.outputs.selection }}
         run: |
-          echo "gate: $GATE, plan: $PLAN, build: $BUILD, shards: $TEST, packages: $PACKAGES, ipad: $IPAD"
-          [[ "$GATE" == success && "$PLAN" == success && "$BUILD" == success && "$PACKAGES" == success && "$IPAD" == success ]] || exit 1
-          [[ "$TEST" == success || ( "$TEST" == skipped && "$SELECTION" == none ) ]]
+          echo "gate: $GATE, plan: $PLAN, build and tests: $BUILD"
+          [[ "$GATE" == success && "$PLAN" == success && "$BUILD" == success ]]
 
   # The same suite with Wallpaper Engine's built-in assets, so the asset-gated tests run. The assets
   # come from the CI Steam account (docs/ci-assets.md). They are cached only as an encrypted archive
@@ -448,36 +402,11 @@ jobs:
   # the steam-ci environment, which only main can use. It always runs every test class.
   # Contributors run the asset tests locally with OWE_ASSETS (CONTRIBUTING.md).
   #
-  # asset-cache makes sure the encrypted cache holds the current build, so the four shards restore
-  # it rather than each logging in to Steam.
-  # It is the only job that logs in to Steam (with retries); the shards only restore, and fail
-  # if they can't.
-  asset-cache:
-    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
-    runs-on: macos-26
-    timeout-minutes: 40
-    environment: steam-ci
-    outputs:
-      build-id: ${{ steps.assets.outputs.build-id }}
-    env:
-      WE_ASSETS: ${{ github.workspace }}/../we-assets
-      WE_ASSETS_ENC: ${{ github.workspace }}/../we-assets.tar.enc
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - id: assets
-        uses: ./.github/actions/we-assets
-        with:
-          cache-key: ${{ secrets.OWE_ASSET_CACHE_KEY }}
-          steam-user: ${{ secrets.OWE_CI_STEAM_USER }}
-          steam-password: ${{ secrets.OWE_CI_STEAM_PASSWORD }}
-          steam-shared-secret: ${{ secrets.OWE_CI_STEAM_SHARED_SECRET }}
-          save: 'true'
-          prime: 'true'
-
+  # One job, so a run on main waits for one more macOS runner rather than five. It is the only job
+  # that logs in to Steam (with retries), and only when the encrypted cache doesn't hold the
+  # current build yet.
   asset-test:
-    name: asset-tests (${{ matrix.shard }}/4)
-    needs: [build, asset-cache]
+    needs: build
     if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
     runs-on: macos-26
     timeout-minutes: 60
@@ -485,10 +414,6 @@ jobs:
     permissions:
       contents: read
       actions: read # to download the products of the run the build reused
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3, 4]
     env:
       WE_ASSETS: ${{ github.workspace }}/../we-assets
       WE_ASSETS_ENC: ${{ github.workspace }}/../we-assets.tar.enc
@@ -498,12 +423,13 @@ jobs:
       - id: xcode
         uses: ./.github/actions/select-xcode
 
-      # Restore only, the build asset-cache saved: the shards never log in to Steam.
       - uses: ./.github/actions/we-assets
         with:
           cache-key: ${{ secrets.OWE_ASSET_CACHE_KEY }}
-          build-id: ${{ needs.asset-cache.outputs.build-id }}
-          download: 'false'
+          steam-user: ${{ secrets.OWE_CI_STEAM_USER }}
+          steam-password: ${{ secrets.OWE_CI_STEAM_PASSWORD }}
+          steam-shared-secret: ${{ secrets.OWE_CI_STEAM_SHARED_SECRET }}
+          save: 'true'
 
       # This run's build, or the earlier run's that it reused.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -531,12 +457,10 @@ jobs:
         # OWE_LIBRARY stays unset: the library-gated tests skip.
         env:
           TEST_RUNNER_OWE_ASSETS: ${{ env.WE_ASSETS }}
-          SHARD: ${{ matrix.shard }}
-          SHARDS: ${{ strategy.job-total }}
         run: |
           mkdir -p build
-          python3 Scripts/ci-test-plan.py shard --index "$SHARD" --count "$SHARDS" --select all > build/classes.txt
-          echo "Shard $SHARD: $(wc -l < build/classes.txt | tr -d ' ') test classes" >> "$GITHUB_STEP_SUMMARY"
+          python3 Scripts/ci-test-plan.py shard --index 1 --count 1 --select all > build/classes.txt
+          echo "$(wc -l < build/classes.txt | tr -d ' ') test classes" >> "$GITHUB_STEP_SUMMARY"
           Scripts/ci-run-tests.sh "$XCTESTRUN" build/classes.txt build/results
 
       - name: List the test durations
@@ -550,12 +474,12 @@ jobs:
         if: ${{ !cancelled() && hashFiles('build/durations.csv') != '' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: test-durations-assets-${{ matrix.shard }}
+          name: test-durations-assets
           path: build/durations.csv
           retention-days: 30
 
       - uses: ./.github/actions/shader-cache
-        if: success() && matrix.shard == 1
+        if: success()
         with:
           mode: save
           xcode-version: ${{ steps.xcode.outputs.version }}
@@ -572,21 +496,20 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: test-results-assets-${{ matrix.shard }}
+          name: test-results-assets
           path: build/results
           retention-days: 7
 
-  # Passes only when every asset shard passed.
+  # Passes only when the asset tests passed.
   asset-tests:
-    needs: [asset-cache, asset-test]
+    needs: asset-test
     if: ${{ !cancelled() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Check the shards
+      - name: Check the asset tests
         env:
-          CACHE: ${{ needs.asset-cache.result }}
           TEST: ${{ needs.asset-test.result }}
         run: |
-          echo "asset cache: $CACHE, shards: $TEST"
-          [[ "$CACHE" == success && "$TEST" == success ]]
+          echo "asset tests: $TEST"
+          [[ "$TEST" == success ]]

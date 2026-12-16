@@ -32,12 +32,18 @@ final class SceneEffectDetail {
     struct Scale: Equatable {
         private(set) var value: Float = 1
         private var framesBelow = 0
+        private var started = false
 
         /// The scale `needed` (the footprint over the image, per axis at most) asks for, after the
-        /// hysteresis: grows at once, shrinks after `shrinkFrames` frames below `shrinkRatio`.
+        /// hysteresis: the first frame takes it as it is (a chain never starts at the image's full
+        /// size only to shrink later), then it grows at once and shrinks after `shrinkFrames`
+        /// frames below `shrinkRatio`.
         mutating func update(needed: Float) -> Float {
             let wanted = SceneEffectDetail.quantized(needed)
-            if wanted >= value {
+            if !started {
+                started = true
+                value = wanted
+            } else if wanted >= value {
                 value = wanted
                 framesBelow = 0
             } else if wanted <= value * SceneEffectDetail.shrinkRatio {
