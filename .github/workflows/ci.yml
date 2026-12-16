@@ -381,10 +381,48 @@ jobs:
             swift test --package-path "$package" --scratch-path "build/packages/$(basename "$package")"
           done
 
-  # The required status check: passes only when the build, every shard and the packages passed (or
-  # no test class had to run).
+  # The iPad app (OpenWallpaperEngineiPad), built for the simulator, unsigned. It has no tests yet.
+  ipad:
+    needs: gate
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - id: xcode
+        uses: ./.github/actions/select-xcode
+
+      - name: Restore the Swift packages
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/SourcePackages
+          key: spm-${{ steps.xcode.outputs.version }}-${{ hashFiles('OpenWallpaperEngine.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+
+      - name: Build the iPad app
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project OpenWallpaperEngine.xcodeproj \
+            -scheme OpenWallpaperEngineiPad \
+            -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/DerivedData \
+            -clonedSourcePackagesDirPath build/SourcePackages \
+            CODE_SIGNING_ALLOWED=NO \
+            COMPILER_INDEX_STORE_ENABLE=NO | tee xcodebuild-ipad.log
+
+      - name: Upload log
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: xcodebuild-ipad-log
+          path: xcodebuild-ipad.log
+          retention-days: 7
+
+  # The required status check: passes only when the build, every shard, the packages and the iPad
+  # app passed (or no test class had to run).
   build-and-test:
-    needs: [gate, plan, build, test, packages]
+    needs: [gate, plan, build, test, packages, ipad]
     if: ${{ !cancelled() && needs.gate.result != 'skipped' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -396,10 +434,11 @@ jobs:
           BUILD: ${{ needs.build.result }}
           TEST: ${{ needs.test.result }}
           PACKAGES: ${{ needs.packages.result }}
+          IPAD: ${{ needs.ipad.result }}
           SELECTION: ${{ needs.plan.outputs.selection }}
         run: |
-          echo "gate: $GATE, plan: $PLAN, build: $BUILD, shards: $TEST, packages: $PACKAGES"
-          [[ "$GATE" == success && "$PLAN" == success && "$BUILD" == success && "$PACKAGES" == success ]] || exit 1
+          echo "gate: $GATE, plan: $PLAN, build: $BUILD, shards: $TEST, packages: $PACKAGES, ipad: $IPAD"
+          [[ "$GATE" == success && "$PLAN" == success && "$BUILD" == success && "$PACKAGES" == success && "$IPAD" == success ]] || exit 1
           [[ "$TEST" == success || ( "$TEST" == skipped && "$SELECTION" == none ) ]]
 
   # The same suite with Wallpaper Engine's built-in assets, so the asset-gated tests run. The assets
