@@ -42,6 +42,10 @@ Everything Open Wallpaper Engine does, by area. The [README](../README.md) has t
 - **iPhone & iPad** — Scene Edit / Export's iPhone & iPad Export tab frames a scene or a video as any of 63 iPhones' and iPads' lock screens and exports a Live Photo, with AirDrop, to a folder or into a Photos album, without changing your desktop. **Export More with These Settings…** makes Live Photos of other wallpapers from the library in one batch, with **AirDrop All**. [docs/iphone-ipad-export.md](iphone-ipad-export.md)
 - **Android** — Scene Edit / Export's Android Export tab writes Wallpaper Engine's `.mpkg` packages for its Android app: scenes as live **Dynamic** scenes or a **Pre-Rendered** video, videos byte for byte as they are. **Export More with These Settings…** packs other wallpapers from the library in one batch, and **Send over Wi-Fi** lets the device download them from the Mac with a QR code. [docs/android-export.md](android-export.md)
 
+### iPad App
+
+The iPad app plays video and web wallpapers full screen, with an ambient mode that shows the last one when the iPad sits untouched with the app open. iPadOS lets no app set a live Home Screen or Lock Screen wallpaper; a Live Photo from iPhone & iPad Export is the moving Lock Screen it allows. Scenes come later. [docs/ipad.md](ipad.md)
+
 ### Theme macOS
 
 Settings › General › **Theming** lets the menu bar (a tint that fades out below it), the accent and highlight colours, tinted icons and folders follow the scheme colour of the wallpaper on the main display, and restores your own colours when it's turned off. macOS has only eight accent colours, so you choose whether the system accent becomes the nearest of them or Multicolor; Open Wallpaper Engine's own windows can use the colour itself, made as light or as dark as it needs to be for text to read in light and dark mode. [docs/theming.md](theming.md)

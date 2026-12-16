@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **An iPad app.** Open Wallpaper Engine for iPad plays video and web wallpapers full screen, imported from the Files app, with an ambient mode that shows the last wallpaper when the iPad sits untouched with the app open. iPadOS doesn't let apps set the Home Screen or Lock Screen wallpaper; the Mac app's Live Photo export is the moving Lock Screen it allows. Scene wallpapers come in a later version. ([#715](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/715))
+
 ## [1.0.0-beta.30] - 2026-12-07
 
 ### Fixed
