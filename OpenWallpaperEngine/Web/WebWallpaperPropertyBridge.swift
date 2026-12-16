@@ -1,12 +1,6 @@
 import Foundation
 import WEFormat
 
-extension Notification.Name {
-    /// Posted by the sidebar when a user property changes. `object` is the wallpaper directory
-    /// path; `userInfo` holds `key` and `value` (the stored string).
-    static let wallpaperUserPropertyChanged = Notification.Name("WallpaperUserPropertyChanged")
-}
-
 /// Builds the JavaScript that delivers project.json user properties and audio to a web wallpaper,
 /// the way Wallpaper Engine does (`window.wallpaperPropertyListener.applyUserProperties` and
 /// `window.wallpaperRegisterAudioListener`).
@@ -63,7 +57,7 @@ enum WebWallpaperPropertyBridge {
 
     static func declaredProperties(wallpaperDirectory: URL) -> [String: Property] {
         // Optional: a wallpaper without a readable project.json has no properties (its load reports why).
-        guard let root = try? WEProject.json(in: wallpaperDirectory) else { return [:] }
+        guard let root = try? WEProjectFile.json(in: wallpaperDirectory) else { return [:] }
         return declaredProperties(projectRoot: root)
     }
 
@@ -77,10 +71,16 @@ enum WebWallpaperPropertyBridge {
             return number(value).map { $0.rounded() == $0 && abs($0) < 1e15 ? NSNumber(value: Int64($0)) : NSNumber(value: $0) } ?? value
         case "file", "directory":
             // WE's pages prefix `file:///`; its paths start with the drive, these with no slash.
-            return WebDirectoryProperty.pagePath(value)
+            return pagePath(value)
         default:
             return value
         }
+    }
+
+    /// A path as the page gets it: without the leading slash, so `'file:///' + path` (WE's
+    /// documented use, its paths being `C:/…`) is a well-formed file URL.
+    static func pagePath(_ path: String) -> String {
+        String(path.drop(while: { $0 == "/" }))
     }
 
     /// `Double(_:)` also reads "nan", "inf" and "1e999", which JSON can't carry; those stay strings.

@@ -75,7 +75,7 @@ struct WebDirectoryProperty: Equatable, Sendable {
     /// A path as the page gets it: without the leading slash, so `'file:///' + path` (WE's
     /// documented use, its paths being `C:/…`) is a well-formed file URL.
     static func pagePath(_ path: String) -> String {
-        String(path.drop(while: { $0 == "/" }))
+        WebWallpaperPropertyBridge.pagePath(path)
     }
 
     /// What changed between the files a page has and the files on disk: paths added or modified,

@@ -9,6 +9,12 @@ import WebKit
 import SwiftUI
 import Combine
 
+extension Notification.Name {
+    /// Posted by the sidebar when a user property changes. `object` is the wallpaper directory
+    /// path; `userInfo` holds `key` and `value` (the stored string).
+    static let wallpaperUserPropertyChanged = Notification.Name("WallpaperUserPropertyChanged")
+}
+
 /// One web wallpaper page on one display: WE's web API (user and general properties, audio,
 /// media, pause), mute, scheduling and the watchdog's heartbeat. It talks to the page through
 /// `WebWallpaperPage`, so a WKWebView and a Chromium browser get exactly the same treatment.

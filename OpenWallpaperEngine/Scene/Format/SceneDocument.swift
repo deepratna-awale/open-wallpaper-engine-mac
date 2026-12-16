@@ -8,16 +8,6 @@
 
 import Foundation
 
-func sceneUserPropertyString(_ value: Any) -> String {
-    if let number = value as? NSNumber {
-        if CFGetTypeID(number) == CFBooleanGetTypeID() {
-            return number.boolValue ? "true" : "false"
-        }
-        return number.stringValue
-    }
-    return String(describing: value)
-}
-
 func sceneAuthoredEffectOverrideKey(objectID: Int, effectIndex: Int, parameter: String) -> String {
     "_owe_authored_effect_\(objectID)_\(effectIndex)_\(parameter.lowercased())"
 }
