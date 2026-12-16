@@ -4,20 +4,26 @@ import WEFormat
 /// Builds the JavaScript that delivers project.json user properties and audio to a web wallpaper,
 /// the way Wallpaper Engine does (`window.wallpaperPropertyListener.applyUserProperties` and
 /// `window.wallpaperRegisterAudioListener`).
-enum WebWallpaperPropertyBridge {
-    struct Property: Equatable {
-        var type: String
-        var defaultValue: String
+public enum WebWallpaperPropertyBridge {
+    public struct Property: Equatable, Sendable {
+        public var type: String
+        public var defaultValue: String
         /// A combo's option values (as stored) with the JSON type the author gave each one.
-        var optionKinds: [String: OptionKind] = [:]
+        public var optionKinds: [String: OptionKind] = [:]
+
+        public init(type: String, defaultValue: String, optionKinds: [String: OptionKind] = [:]) {
+            self.type = type
+            self.defaultValue = defaultValue
+            self.optionKinds = optionKinds
+        }
     }
 
     /// The JSON type of a combo option's authored `value`: WE hands the page the option's value
     /// as authored (`"value": 3` arrives as the number 3, so a page's `case 3:` matches).
-    enum OptionKind: Equatable {
+    public enum OptionKind: Equatable, Sendable {
         case integer, number, bool, string
 
-        init(_ value: Any) {
+        public init(_ value: Any) {
             if let number = value as? NSNumber {
                 if CFGetTypeID(number) == CFBooleanGetTypeID() {
                     self = .bool
@@ -31,7 +37,7 @@ enum WebWallpaperPropertyBridge {
     }
 
     /// Declared properties from a project.json root object, keyed by name.
-    static func declaredProperties(projectRoot: [String: Any]) -> [String: Property] {
+    public static func declaredProperties(projectRoot: [String: Any]) -> [String: Property] {
         let raw = ((projectRoot["general"] as? [String: Any])?["properties"] as? [String: [String: Any]]) ?? [:]
         var result: [String: Property] = [:]
         for (key, entry) in raw {
@@ -55,7 +61,7 @@ enum WebWallpaperPropertyBridge {
         return result
     }
 
-    static func declaredProperties(wallpaperDirectory: URL) -> [String: Property] {
+    public static func declaredProperties(wallpaperDirectory: URL) -> [String: Property] {
         // Optional: a wallpaper without a readable project.json has no properties (its load reports why).
         guard let root = try? WEProjectFile.json(in: wallpaperDirectory) else { return [:] }
         return declaredProperties(projectRoot: root)
@@ -63,7 +69,7 @@ enum WebWallpaperPropertyBridge {
 
     /// The JSON value WE hands the page by type alone: numbers for sliders, booleans for bools, and
     /// the raw string ("r g b" for colors) otherwise. Combos go through `jsonValue(_:value:)`.
-    static func jsonValue(type: String, value: String) -> Any {
+    public static func jsonValue(type: String, value: String) -> Any {
         switch type {
         case "bool":
             return value.lowercased() == "true" || value == "1"
@@ -79,7 +85,7 @@ enum WebWallpaperPropertyBridge {
 
     /// A path as the page gets it: without the leading slash, so `'file:///' + path` (WE's
     /// documented use, its paths being `C:/…`) is a well-formed file URL.
-    static func pagePath(_ path: String) -> String {
+    public static func pagePath(_ path: String) -> String {
         String(path.drop(while: { $0 == "/" }))
     }
 
@@ -90,7 +96,7 @@ enum WebWallpaperPropertyBridge {
 
     /// The JSON value of `value` for `property`: a combo's value keeps its option's authored type
     /// (a value that isn't one of the options, as an editable combo allows, stays a string).
-    static func jsonValue(_ property: Property, value: String) -> Any {
+    public static func jsonValue(_ property: Property, value: String) -> Any {
         guard property.type == "combo", let kind = property.optionKinds[value] else {
             return jsonValue(type: property.type, value: value)
         }
@@ -107,7 +113,7 @@ enum WebWallpaperPropertyBridge {
     }
 
     /// `{key: {value: …}}` for the given stored values (keys absent from `properties` are skipped).
-    static func payload(properties: [String: Property], values: [String: String]) -> [String: Any] {
+    public static func payload(properties: [String: Property], values: [String: String]) -> [String: Any] {
         var result: [String: Any] = [:]
         for (key, value) in values {
             guard let property = properties[key] else { continue }
@@ -117,7 +123,7 @@ enum WebWallpaperPropertyBridge {
     }
 
     /// Stored values merged over project defaults, for every declared property.
-    static func currentValues(properties: [String: Property], stored: [String: String]) -> [String: String] {
+    public static func currentValues(properties: [String: Property], stored: [String: String]) -> [String: String] {
         var values: [String: String] = [:]
         for (key, property) in properties {
             values[key] = stored[key] ?? property.defaultValue
@@ -128,7 +134,7 @@ enum WebWallpaperPropertyBridge {
     /// The `file` and `directory` values the page may read: the ones the user chose. A value equal
     /// to its declared default came with the wallpaper (project.json or a Workshop preset item), and
     /// a wallpaper never grants itself files outside its own folder.
-    static func userChosenPaths(properties: [String: Property], values: [String: String]) -> [String: String] {
+    public static func userChosenPaths(properties: [String: Property], values: [String: String]) -> [String: String] {
         values.filter { key, value in
             guard let property = properties[key], ["file", "directory"].contains(property.type) else { return false }
             return !value.isEmpty && value != property.defaultValue
@@ -139,7 +145,7 @@ enum WebWallpaperPropertyBridge {
     /// (sent once the page has loaded; the trap hands it to the listener now, or when the page
     /// assigns one later); otherwise only the changed values, which reach a listener that has
     /// already had the full set (a listener assigned later gets the merged full set instead).
-    static func applyUserPropertiesScript(_ payload: [String: Any], full: Bool = false) -> String? {
+    public static func applyUserPropertiesScript(_ payload: [String: Any], full: Bool = false) -> String? {
         guard !payload.isEmpty,
               let data = try? CheckedJSONSerialization.data(withJSONObject: payload, options: [.sortedKeys]),
               let json = String(data: data, encoding: .utf8) else { return nil }
@@ -148,7 +154,7 @@ enum WebWallpaperPropertyBridge {
     }
 
     /// WE's `wallpaperPropertyListener.setPaused(isPaused)`: the wallpaper was paused or resumed.
-    static func setPausedScript(_ paused: Bool) -> String {
+    public static func setPausedScript(_ paused: Bool) -> String {
         """
         (function(){var l=window.wallpaperPropertyListener;\
         if(l&&typeof l.setPaused==='function'){try{l.setPaused(\(paused));}catch(e){console.error(e);}}})();
@@ -156,7 +162,7 @@ enum WebWallpaperPropertyBridge {
     }
 
     /// WE's `___wpxPause()` / `___wpxUnpause()` (its `___STAHP` script), called after `setPaused`.
-    static func wpxPauseScript(_ paused: Bool) -> String {
+    public static func wpxPauseScript(_ paused: Bool) -> String {
         paused ? "window.___wpxPause&&window.___wpxPause();" : "window.___wpxUnpause&&window.___wpxUnpause();"
     }
 
@@ -164,7 +170,7 @@ enum WebWallpaperPropertyBridge {
     /// frame, interval and timeout callbacks are queued (at most 1000 each) and replayed on
     /// unpause; CSS animations, playing media and running AudioContexts are paused and only the
     /// ones it paused are resumed.
-    static let pauseScript = """
+    public static let pauseScript = """
     (function(){
       if (window.___wpxPause) return;
       var RAF = window.requestAnimationFrame.bind(window), INT = window.setInterval.bind(window),
@@ -240,12 +246,12 @@ enum WebWallpaperPropertyBridge {
     })();
     """
 
-    static func applyGeneralPropertiesScript(fps: Int) -> String {
+    public static func applyGeneralPropertiesScript(fps: Int) -> String {
         "window.__oweApplyGeneralProperties&&window.__oweApplyGeneralProperties({fps:\(fps)});"
     }
 
     /// 128 values: 64 left then 64 right, each clamped to 0…1.
-    static func audioArray(left: [Float], right: [Float]) -> [Float] {
+    public static func audioArray(left: [Float], right: [Float]) -> [Float] {
         func band(_ values: [Float]) -> [Float] {
             // NaN fails both comparisons and would reach the page as `nan`, a JavaScript error.
             (0..<64).map { index in index < values.count && values[index] > 0 ? min(values[index], 1) : 0 }
@@ -253,37 +259,42 @@ enum WebWallpaperPropertyBridge {
         return band(left) + band(right)
     }
 
-    static func audioDeliveryScript(_ samples: [Float]) -> String {
+    public static func audioDeliveryScript(_ samples: [Float]) -> String {
         let list = samples.map { value -> String in
             value == 0 ? "0" : String(format: "%.4f", value)
         }.joined(separator: ",")
         return "window.__oweDeliverAudio&&window.__oweDeliverAudio([\(list)]);"
     }
 
-    static let audioMessageName = "oweAudioListener"
-    static let frameMessageName = "oweFrameIntervals"
+    public static let audioMessageName = "oweAudioListener"
+    public static let frameMessageName = "oweFrameIntervals"
 
     /// One heartbeat message: whether the page was visible and its frame intervals since the last.
-    struct Heartbeat: Equatable {
-        var visible: Bool
-        var intervals: [TimeInterval]
+    public struct Heartbeat: Equatable, Sendable {
+        public var visible: Bool
+        public var intervals: [TimeInterval]
+
+        public init(visible: Bool, intervals: [TimeInterval]) {
+            self.visible = visible
+            self.intervals = intervals
+        }
     }
 
     /// Decodes `{visible, intervals}`; malformed intervals are dropped, a malformed body is nil.
-    static func heartbeat(from body: Any) -> Heartbeat? {
+    public static func heartbeat(from body: Any) -> Heartbeat? {
         guard let object = body as? [String: Any], let visible = object["visible"] as? Bool else { return nil }
         return Heartbeat(visible: visible, intervals: frameIntervals(from: object["intervals"] ?? []))
     }
 
     /// The frame intervals (seconds) a heartbeat message carries; anything malformed is dropped.
-    static func frameIntervals(from body: Any) -> [TimeInterval] {
+    public static func frameIntervals(from body: Any) -> [TimeInterval] {
         guard let values = body as? [Any] else { return [] }
         return values.compactMap { ($0 as? NSNumber)?.doubleValue }.filter { $0.isFinite && $0 > 0 }
     }
 
     /// Injected at document start: WE's audio registration and the watchdog's heartbeat. The
     /// media listeners are `WebWallpaperMediaBridge`'s.
-    static let bootstrapScript = """
+    public static let bootstrapScript = """
     (function(){
       if (window.__oweBridge) return; window.__oweBridge = true;
       var audio = [];

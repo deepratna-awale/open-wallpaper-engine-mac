@@ -24,6 +24,7 @@
 		EC1000000000000000000011 /* OWEControlProtocol in Frameworks */ = {isa = PBXBuildFile; productRef = EC1000000000000000000012 /* OWEControlProtocol */; };
 		EF8000000000000000000011 /* OWETheming in Frameworks */ = {isa = PBXBuildFile; productRef = EF8000000000000000000012 /* OWETheming */; };
 		EF9000000000000000000011 /* WEFormat in Frameworks */ = {isa = PBXBuildFile; productRef = EF9000000000000000000012 /* WEFormat */; };
+		EFA000000000000000000011 /* WEPlayback in Frameworks */ = {isa = PBXBuildFile; productRef = EFA000000000000000000012 /* WEPlayback */; };
 		EC1000000000000000000021 /* OWEMCP in Frameworks */ = {isa = PBXBuildFile; productRef = EC1000000000000000000022 /* OWEMCP */; };
 		EC2000000000000000000010 /* owe-mcp in Embed MCP Server */ = {isa = PBXBuildFile; fileRef = EC2000000000000000000002 /* owe-mcp */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 		EE6000000000000000000015 /* owe-chromium-helper.xpc in Embed XPC Services */ = {isa = PBXBuildFile; fileRef = EE6000000000000000000003 /* owe-chromium-helper.xpc */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
@@ -338,6 +339,7 @@
 				EC1000000000000000000011 /* OWEControlProtocol in Frameworks */,
 				EF8000000000000000000011 /* OWETheming in Frameworks */,
 				EF9000000000000000000011 /* WEFormat in Frameworks */,
+				EFA000000000000000000011 /* WEPlayback in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -516,6 +518,7 @@
 				EC1000000000000000000012 /* OWEControlProtocol */,
 				EF8000000000000000000012 /* OWETheming */,
 				EF9000000000000000000012 /* WEFormat */,
+				EFA000000000000000000012 /* WEPlayback */,
 			);
 			productName = OpenWallpaperEngine;
 			productReference = FA1000000000000000000002 /* OpenWallpaperEngine.framework */;
@@ -824,6 +827,7 @@
 				EC1000000000000000000003 /* XCLocalSwiftPackageReference "Packages/OWEControl" */,
 				EF8000000000000000000003 /* XCLocalSwiftPackageReference "Packages/OWETheming" */,
 				EF9000000000000000000003 /* XCLocalSwiftPackageReference "Packages/WEFormat" */,
+				EFA000000000000000000003 /* XCLocalSwiftPackageReference "Packages/WEPlayback" */,
 				EE4000000000000000000003 /* XCRemoteSwiftPackageReference "Sparkle" */,
 			);
 			preferredProjectObjectVersion = 77;
@@ -1786,6 +1790,10 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = Packages/WEFormat;
 		};
+		EFA000000000000000000003 /* XCLocalSwiftPackageReference "Packages/WEPlayback" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/WEPlayback;
+		};
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCRemoteSwiftPackageReference section */
@@ -1841,6 +1849,10 @@
 		EF9000000000000000000012 /* WEFormat */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = WEFormat;
+		};
+		EFA000000000000000000012 /* WEPlayback */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = WEPlayback;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

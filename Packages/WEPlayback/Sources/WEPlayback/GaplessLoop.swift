@@ -13,8 +13,8 @@ import AVFoundation
 /// otherwise the sound still starts afresh at every pass.
 ///
 /// Main thread only: the end notifications are delivered on the main queue.
-final class GaplessLoop {
-    let player: AVQueuePlayer
+public final class GaplessLoop {
+    public let player: AVQueuePlayer
     /// Makes the item of each pass; nil while nothing plays.
     private var makeItem: (() -> AVPlayerItem)?
     /// The end observer of each queued pass.
@@ -22,15 +22,15 @@ final class GaplessLoop {
 
     /// The audio mix of every pass (a level tap's, `AudioLevelTap.attach(toItemsOf:apply:)`): one
     /// mix shared by all passes keeps them on one audio pipeline, so the sound runs on unbroken.
-    var audioMix: AVAudioMix? {
+    public var audioMix: AVAudioMix? {
         didSet { for item in player.items() { item.audioMix = audioMix } }
     }
 
     /// Called on the main queue each time a pass has played to its end.
-    var passEnded: (() -> Void)?
+    public var passEnded: (() -> Void)?
 
     /// Whether the end runs into the next pass; when false, the last frame holds.
-    var loops = true {
+    public var loops = true {
         didSet {
             guard loops != oldValue else { return }
             if loops {
@@ -43,7 +43,7 @@ final class GaplessLoop {
         }
     }
 
-    init(player: AVQueuePlayer) {
+    public init(player: AVQueuePlayer) {
         self.player = player
         player.actionAtItemEnd = .advance
     }
@@ -54,7 +54,7 @@ final class GaplessLoop {
 
     /// Plays passes of `makeItem`'s items from now on, in place of whatever was queued. The
     /// player's rate is left as it is.
-    func play(_ makeItem: @escaping () -> AVPlayerItem) {
+    public func play(_ makeItem: @escaping () -> AVPlayerItem) {
         clear()
         self.makeItem = makeItem
         player.actionAtItemEnd = loops ? .advance : .none
@@ -63,7 +63,7 @@ final class GaplessLoop {
     }
 
     /// Empties the queue: nothing plays until `play(_:)`.
-    func clear() {
+    public func clear() {
         makeItem = nil
         audioMix = nil
         observers.values.forEach(NotificationCenter.default.removeObserver)
