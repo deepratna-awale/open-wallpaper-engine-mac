@@ -55,26 +55,29 @@ in Actions it masks them.
 
 ## CI
 
-`.github/workflows/ci.yml` builds the test bundle once and runs it in shards, split by test
-class (`Scripts/ci-test-plan.py`):
+`.github/workflows/ci.yml` builds the test bundle and runs it on the same Mac, so each run needs
+as few macOS runners as it can (`Scripts/ci-test-plan.py` picks the test classes):
 
-- **`build-and-test`** runs the suite without assets, for every push and PR, forks included, in
-  three shards (`build-and-test (1/3)`…). The asset-gated tests skip. This is the fast signal. A
-  final job named `build-and-test`, the required check, passes only when every shard passed. On
-  a pull request only the test classes the changed files select run (`.github/test-map.yml`).
-- **`asset-tests`** runs every test class with `TEST_RUNNER_OWE_ASSETS` set, in four shards,
-  and a final `asset-tests` job passes only when all four passed. It runs on pushes to `main`
-  and on manual runs from `main` only, never for pull requests. The Steam secrets live in the
-  `steam-ci` environment, which only `main` can use. The nightly workflow uses the same
-  environment. No job uploads the assets as artifacts.
+- **`build`** builds the test bundle, runs the suite without assets and then the local packages'
+  own tests (`Packages/*`), for every push and PR, forks included. The asset-gated tests skip.
+  This is the fast signal. A final job named `build-and-test`, the required check, passes only
+  when it passed. On a pull request only the test classes the changed files select run
+  (`.github/test-map.yml`).
+- **`asset-test`** runs every test class with `TEST_RUNNER_OWE_ASSETS` set, in one job, and a
+  final `asset-tests` job passes only when it passed. It runs on pushes to `main` and on manual
+  runs from `main` only, never for pull requests. The Steam secrets live in the `steam-ci`
+  environment, which only `main` can use. The nightly workflow uses the same environment. No job
+  uploads the assets as artifacts.
 
-The `asset-cache` job runs first and makes sure the encrypted cache (below) holds the current
-build: on a miss it downloads the assets (three attempts, 30 s and 2 min apart), encrypts and
-saves them, and then checks that the entry is there. It is the only job that logs in to Steam.
-The four shards restore that build (`download: 'false'`) and fail with an error if they can't;
-they never log in themselves, since concurrent logins of one account fail. Without
-`OWE_ASSET_CACHE_KEY` the asset jobs fail: set the key. The steps live in
-`.github/actions/we-assets`, shared with the nightly workflow, which downloads on a miss itself.
+`asset-test` restores the current build from the encrypted cache (below). On a miss it downloads
+the assets (three attempts, 30 s and 2 min apart), encrypts and saves them, and then checks that
+the entry is there. It is the only job in `ci.yml` that logs in to Steam. Without
+`OWE_ASSET_CACHE_KEY` it skips the cache and downloads the assets on every run: set the key. The
+steps live in `.github/actions/we-assets`, shared with the nightly workflow.
+
+GitHub fails a job that no hosted macOS runner picks up within about 15 minutes ("The job was not
+acquired by Runner of type hosted"). `.github/workflows/ci-retry.yml` then runs that run's failed
+and cancelled jobs again, twice at most; a run that failed for any other reason is left as it is.
 
 Failing tests are retried once, and a test that fails both times fails the job. On a failure the
 job summary lists each failing test with its message and file:line, and the `.xcresult` bundles
@@ -88,7 +91,7 @@ The `steam-ci` jobs cache the assets only as ciphertext, keyed `we-assets-enc-r<
 - **Hit:** `actions/cache/restore` fetches the one encrypted file, and the job decrypts it with
   `openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000` and untars it into the assets folder. If
   decryption fails (a wrong or rotated key), the nightly downloads the assets from Steam
-  instead; an asset shard fails.
+  instead; `asset-test` downloads them too.
 - **Miss:** the job downloads the assets, then streams `tar` straight into
   `openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt`. No plaintext archive is written. Only
   pushes and manual runs on `main` save the encrypted file with `actions/cache/save`. The cache
@@ -101,7 +104,7 @@ The `steam-ci` jobs cache the assets only as ciphertext, keyed `we-assets-enc-r<
   `NewWallpaperWizardTests.testWEsTemplatesComeWithTheAssets` and
   `EditorScriptToolsTests.testWEsSnippetsComeWithTheAssets` read.
 - **No key:** when `OWE_ASSET_CACHE_KEY` is empty, or the build id couldn't be read, the nightly
-  skips the cache and downloads the assets; `asset-cache` and the asset shards fail.
+  and `asset-test` skip the cache and download the assets.
 
 The asset jobs and the nightly also keep their shader-variant translations and Metal pipeline
 archive between runs (`.github/actions/shader-cache`). Those hold MSL translated from Wallpaper

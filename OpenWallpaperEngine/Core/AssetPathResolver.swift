@@ -74,9 +74,14 @@ enum AssetPathResolver {
         guard (info.st_mode & S_IFMT) == S_IFREG else { throw ReadError.notRegularFile(path: path) }
         let size = UInt64(max(info.st_size, 0))
         guard size <= maxFileSize else { throw ReadError.tooLarge(path: path, size: size) }
-        // Read at most one byte past the limit, so a file that grows meanwhile is still refused.
-        let data = try handle.read(upToCount: Int(maxFileSize) + 1) ?? Data()
-        guard UInt64(data.count) <= maxFileSize else { throw ReadError.tooLarge(path: path, size: UInt64(data.count)) }
-        return data
+        guard size > 0 else { return Data() }
+        // Mapped, not read: the pages are the file's, so a playing wallpaper's assets (often
+        // hundreds of MB of video textures) don't count against the app's memory, and macOS can
+        // drop and reload them under pressure.
+        let length = Int(size)
+        // The handle owns the descriptor: it stays open until the mapping exists (which outlives it).
+        let address = withExtendedLifetime(handle) { mmap(nil, length, PROT_READ, MAP_PRIVATE, descriptor, 0) }
+        guard let address, address != MAP_FAILED else { throw ReadError.io(path: path, errno: errno) }
+        return Data(bytesNoCopy: address, count: length, deallocator: .unmap)
     }
 }
