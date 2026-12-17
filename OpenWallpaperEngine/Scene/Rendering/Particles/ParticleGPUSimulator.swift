@@ -49,7 +49,17 @@ final class ParticleGPUSimulator {
             guard let function = library.makeFunction(name: name) else {
                 throw ShaderCompilerError.failed(step: "metal", output: "kernel \(name) missing")
             }
-            return try device.makeComputePipelineState(function: function)
+            // Every per-particle dispatch uses `threadgroupSize`-wide groups, the width the
+            // indirect arguments count in, so the pipeline has to take groups that wide.
+            let descriptor = MTLComputePipelineDescriptor()
+            descriptor.computeFunction = function
+            descriptor.maxTotalThreadsPerThreadgroup = Self.threadgroupSize
+            let state = try device.makeComputePipelineState(descriptor: descriptor, options: [], reflection: nil)
+            guard state.maxTotalThreadsPerThreadgroup >= Self.threadgroupSize else {
+                throw ShaderCompilerError.failed(step: "metal", output: "kernel \(name) takes at most "
+                    + "\(state.maxTotalThreadsPerThreadgroup) threads per threadgroup, not \(Self.threadgroupSize)")
+            }
+            return state
         }
         self.device = device
         let unlinkedLength = MemoryLayout<ParticleGPULinkedPoints>.stride
