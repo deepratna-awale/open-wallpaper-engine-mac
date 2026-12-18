@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Scenes use far less memory while they play.** A scene's files are now mapped from disk instead of copied into memory, so macOS can drop and reload them as it needs. A scene made of loose files (Elaina day/night) went from 835 MB to 380–450 MB, and a library on an external drive no longer keeps each playing scene's whole `scene.pkg` in memory. ([#709](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/709))
 - **Effects never start at full size.** With Effect Detail at Match Display, a layer's effects now run at its size on screen from the first frame. They used to start at the image's full size for about two seconds, and those buffers then stayed in memory for another minute (about 110 MB on a 4K scene). ([#710](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/710))
 
+### Fixed
+
+- **Particle scenes no longer crash on newer Macs.** The GPU particle step asked for 256 threads per group from kernels the graphics driver could build for fewer, which crashed the app on some newer Apple GPUs (M5). The particle kernels are now built to take groups that wide, and if a Mac still can't, its particles are skipped with a log line instead of crashing. ([#722](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/722))
+
 ## [1.0.0-beta.30] - 2026-12-07
 
 ### Fixed
