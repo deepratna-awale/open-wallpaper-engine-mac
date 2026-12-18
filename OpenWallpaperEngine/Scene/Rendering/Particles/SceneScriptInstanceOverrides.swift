@@ -13,6 +13,7 @@ struct SceneScriptInstanceOverrides: Equatable {
     /// `colorn`, a number in lib.sceneScript.d.ts: it scales the tint's three components alike.
     var colorn: Float?
     var controlPoints: [Int: SIMD3<Float>] = [:]
+    var controlPointAngles: [Int: SIMD3<Float>] = [:]
 
     /// Nil when scripts own none of the instance fields.
     init?(_ state: SceneScriptObjectState) {
@@ -27,6 +28,11 @@ struct SceneScriptInstanceOverrides: Equatable {
                                                 .controlpoint4, .controlpoint5, .controlpoint6, .controlpoint7]
         for (index, field) in points.enumerated() {
             if let point = state.vector3(field) { controlPoints[index] = point }
+        }
+        for index in 0..<8 {
+            if let field = SceneScriptObjectField(rawValue: "controlpointangle\(index)"), let angles = state.vector3(field) {
+                controlPointAngles[index] = angles
+            }
         }
         if self == Self.none { return nil }
     }
@@ -49,6 +55,9 @@ struct SceneScriptInstanceOverrides: Equatable {
         if let colorn = finite(colorn) { result.tint = SIMD3(repeating: colorn) }
         for (index, point) in controlPoints where point.x.isFinite && point.y.isFinite && point.z.isFinite {
             result.controlPoints[index] = point
+        }
+        for (index, angles) in controlPointAngles where angles.x.isFinite && angles.y.isFinite && angles.z.isFinite {
+            result.controlPointAngles[index] = angles
         }
         return result
     }

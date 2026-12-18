@@ -253,6 +253,47 @@ final class SceneScriptBindingCorpusPatternTests: XCTestCase {
         assertNoErrors(f)
     }
 
+    // MARK: - Quick Effects (build 27428392)
+
+    /// A Quick Effects project's rain layer binds its angles to `export { applyRainAngle as
+    /// applyUserProperties } from 'quickeffects'`: the module's function runs as the script's own
+    /// callback, and its `thisLayer` is the script's layer, as WE's globals are.
+    func testAReexportedQuickEffectsCallbackMovesTheScriptsLayer() throws {
+        _ = try Fixtures.assets()
+        let properties = try SceneScriptUserProperties.parsing(#"{"rainangle": {"type": "slider", "value": 15}}"#)
+        let f = try fixture()
+        try f.load("""
+            {"objects": [{"id": 1, "name": "Layer", "angles": \(bound("export { applyRainAngle as applyUserProperties } from 'quickeffects';\n",
+                                                                    value: "\"0 0 0\""))}]}
+            """, userProperties: properties)
+        XCTAssertEqual(vector(f.evaluate("thisScene.getLayer('Layer').angles"))[2], 15, accuracy: 1e-3, "applyUserProperties(all) at load")
+        var changed = properties
+        changed.set("rainangle", to: .number(-20))
+        f.runtime.userPropertiesDidChange(changed.payload(only: ["rainangle"]))
+        f.frames(1)
+        XCTAssertEqual(vector(f.evaluate("thisScene.getLayer('Layer').angles"))[2], -20, accuracy: 1e-3)
+        XCTAssertEqual(Double(f.table(0, .angles)[2]), -20 * .pi / 180, accuracy: 1e-5)
+        assertNoErrors(f)
+    }
+
+    /// The rain emitter's `applyRainDepth` aims control point 0 through
+    /// `thisLayer.instance.controlpointangle0`, radians, which the particle system reads.
+    func testAReexportedQuickEffectsCallbackTurnsAControlPoint() throws {
+        _ = try Fixtures.assets()
+        let properties = try SceneScriptUserProperties.parsing(#"{"raindepth": {"type": "slider", "value": 30}}"#)
+        let f = try fixture()
+        try f.load("""
+            {"objects": [{"id": 3, "name": "Sparks", "instanceoverride": {"controlpointangle0": \(bound(
+                "export { applyRainDepth as applyUserProperties } from 'quickeffects';\n", value: "\"0 0 0\""))}}]}
+            """, userProperties: properties)
+        let angles = vector(f.evaluate("thisScene.getLayer('Sparks').instance.controlpointangle0"))
+        XCTAssertEqual(angles.count, 3)
+        XCTAssertEqual(angles.first ?? 0, 30 * .pi / 180, accuracy: 1e-5, "the pitch, unscaled without a parent")
+        // Sparks is the fixture's third object: slot 2.
+        XCTAssertEqual(Double(f.table(2, .controlpointangle0)[0]), 30 * .pi / 180, accuracy: 1e-5)
+        assertNoErrors(f)
+    }
+
     // MARK: - effects[i].visible (54 sites)
 
     /// c6d2821a99fa (15 sites): `thisObject.visible = event.hasThumbnail`; `thisObject` is the effect.

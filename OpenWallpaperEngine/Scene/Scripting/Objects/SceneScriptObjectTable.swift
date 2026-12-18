@@ -58,7 +58,9 @@ final class SceneScriptObjectTable {
         static let controlpoint = 88
         /// An image's video texture time in seconds, renderer-written (`IVideoTexture`).
         static let videoTime = 91
-        static let stride = 92
+        /// `instance.controlpointangle0…7`, x y z each, radians.
+        static let controlPointAngles = 92
+        static let stride = 116
 
         /// The offsets as the JS side reads them (`__rt.table.layout`).
         static var javaScriptObject: [String: Int] {

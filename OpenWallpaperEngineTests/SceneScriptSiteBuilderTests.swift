@@ -42,7 +42,8 @@ final class SceneScriptSiteBuilderTests: XCTestCase {
 
     private func build(userProperties: SceneScriptUserProperties = SceneScriptUserProperties()) throws -> [SceneScriptSite] {
         let document = try SceneScriptSiteBuilder.document(from: Data(Self.scene.utf8))
-        let slots = [7: 3, 9: 4]
+        // The id-less Sparks (index 1) is placed under its index, as the object model does.
+        let slots = [7: 3, 9: 4, 1: 5]
         let builder = SceneScriptSiteBuilder(wallpaperID: "123", userProperties: userProperties,
                                              slot: { slots[$0] })
         return builder.sites(in: document)
@@ -82,9 +83,11 @@ final class SceneScriptSiteBuilderTests: XCTestCase {
         XCTAssertEqual(try site(sites, "s-bloom").instance.binding, .scene(property: "bloomstrength"))
         XCTAssertEqual(try site(sites, "s-scale").instance.objectSlot, 3)
         XCTAssertEqual(try site(sites, "s-text").objectID, 9)
-        // An object without an id has no slot, so no thisLayer.
-        XCTAssertNil(try site(sites, "s-rate").instance.objectSlot)
-        XCTAssertNil(try site(sites, "s-rate").instance.binding)
+        // An object without an id (WE's Quick Effects projects leave most out) is found under its
+        // index, the id the object model gives it, so its scripts have a thisLayer.
+        XCTAssertEqual(try site(sites, "s-rate").instance.objectSlot, 5)
+        XCTAssertNotNil(try site(sites, "s-rate").instance.binding)
+        XCTAssertNil(try site(sites, "s-rate").objectID, "its scene.json id stays absent")
     }
 
     func testTypesAndInitialValues() throws {

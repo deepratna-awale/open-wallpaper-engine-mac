@@ -257,13 +257,40 @@
         rt.modules.set(String(name).toLowerCase(), { factory: factory, exports: null, loading: false });
     };
 
+    // A jsmodule's `thisLayer` / `thisObject`: in WE they are globals, so a module function a
+    // script calls (or re-exports as its own callback, as Quick Effects scripts do with
+    // `quickeffects`' `applyRainAngle`) sees the calling script's. Each access goes to the object
+    // of the script running now (`rt.current`); methods run on it.
+    function currentProxy(key) {
+        function target() {
+            const record = rt.current === null ? undefined : rt.byId.get(rt.current);
+            return record === undefined ? undefined : rt.hooks.scope(record)[key];
+        }
+        function resolved(property) {
+            const object = target();
+            if (object === undefined || object === null) {
+                throw new TypeError('undefined is not an object (evaluating \'' + key + '.' + String(property) + '\')');
+            }
+            return object;
+        }
+        return new Proxy({}, {
+            get: function (_, property) {
+                const object = resolved(property);
+                const value = object[property];
+                return typeof value === 'function' ? value.bind(object) : value;
+            },
+            set: function (_, property, value) { resolved(property)[property] = value; return true; },
+            has: function (_, property) { const object = target(); return object !== undefined && object !== null && property in object; }
+        });
+    }
+
     rt.require = function (name) {
         const entry = rt.modules.get(String(name).toLowerCase());
         if (!entry) throw new Error("Cannot find module '" + name + "'");
         if (entry.exports) return entry.exports;
         if (entry.loading) throw new Error("Circular import of module '" + name + "'");
         entry.loading = true;
-        const scope = { thisLayer: undefined, thisObject: undefined, require: rt.require };
+        const scope = { thisLayer: currentProxy('thisLayer'), thisObject: currentProxy('thisObject'), require: rt.require };
         try {
             entry.exports = entry.factory(rt, scope);
         } finally {

@@ -18,11 +18,14 @@ final class SceneScriptInstanceOverridesTests: XCTestCase {
         authored.alpha = 0.5
         authored.size = 2
         let scripted = try XCTUnwrap(SceneScriptInstanceOverrides(state([(.instanceRate, [3]), (.instanceColorn, [0.25]),
-                                                                          (.controlpoint2, [1, 2, 3])])))
+                                                                          (.controlpoint2, [1, 2, 3]),
+                                                                          (.controlpointangle0, [0.5, 0, -1])])))
         let applied = scripted.applied(to: authored)
         XCTAssertEqual(applied.rate, 3)
         XCTAssertEqual(applied.tint, SIMD3(repeating: 0.25))
         XCTAssertEqual(applied.controlPoints[2], SIMD3(1, 2, 3))
+        XCTAssertEqual(applied.controlPointAngles[0], SIMD3(0.5, 0, -1), "radians, as scene.json has them")
+        XCTAssertNil(applied.controlPointAngles[1], "not owned")
         XCTAssertEqual(applied.alpha, 0.5, "not owned: authored")
         XCTAssertEqual(applied.size, 2)
     }
