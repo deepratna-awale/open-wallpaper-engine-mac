@@ -10,6 +10,11 @@ enum BuiltinShader {
         return (try loader.load(shader, stage: .vertex), try loader.load(shader, stage: .fragment))
     }
 
+    /// `shader`'s fragment stage with its includes inlined.
+    static func fragmentText(_ shader: String) throws -> String {
+        try load(shader).fragment.text
+    }
+
     /// Whether either stage of `shader` names `combo`.
     static func reads(_ combo: String, in shader: String) throws -> Bool {
         let stages = try load(shader)
