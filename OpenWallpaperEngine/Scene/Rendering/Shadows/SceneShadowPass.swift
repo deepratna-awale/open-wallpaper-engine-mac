@@ -165,21 +165,27 @@ final class SceneShadowPass: @unchecked Sendable {
             // views' viewports and matrices, compacted alike, draw what all six would (the others'
             // triangles are clipped), and the depth test (GREATER, write) doesn't depend on order.
             var subsets: [[Int]: [Float]] = [:]
+            var rectSubsets: [[Int]: (matrices: [Float], rects: [Float])] = [:]
+            let atlasSize = SIMD2(texture.width, texture.height)
             for caster in prepared {
                 let holding = frustums.indices.filter { frustums[$0].contains(caster.sphere) }
                 guard !holding.isEmpty else { continue }
                 let kept = cullsViews ? holding : Array(frustums.indices)
-                let matrices: [Float]
-                if let known = subsets[kept] {
-                    matrices = known
-                } else {
-                    matrices = Self.flatten(kept.map { fixed[$0] })
-                    subsets[kept] = matrices
-                }
-                recording.setViewports(kept.map { batch.viewports[$0] })
                 for draw in caster.draws {
                     // A mesh outside every kept view is clipped in all of them.
                     if let sphere = draw.sphere, !kept.contains(where: { frustums[$0].contains(sphere) }) { continue }
+                    if draw.uniforms?.has(member: Self.shadowRectMember) == true {
+                        // Build 27318331's GLSL casters: one viewport over the atlas, each view's
+                        // matrix placed on its rectangle, and the fragment stage discards outside it.
+                        let placed = rectSubsets[kept] ?? Self.placedViews(kept.map { (fixed[$0], batch.viewports[$0]) }, atlas: atlasSize)
+                        rectSubsets[kept] = placed
+                        recording.setViewports([SIMD4(0, 0, atlasSize.x, atlasSize.y)])
+                        recording.add(draw, matrices: placed.matrices, rects: placed.rects, instances: kept.count)
+                        continue
+                    }
+                    let matrices = subsets[kept] ?? Self.flatten(kept.map { fixed[$0] })
+                    subsets[kept] = matrices
+                    recording.setViewports(kept.map { batch.viewports[$0] })
                     recording.add(draw, matrices: matrices, instances: kept.count)
                 }
             }
@@ -222,6 +228,30 @@ final class SceneShadowPass: @unchecked Sendable {
     /// `flip_vert_y`), which the scene's depth only compares. The atlas's depth is compared
     /// against WE's own z (`CalculateProjectedCoords`), so the casters' matrices undo both: what
     /// the stage writes is WE's clip position, z included.
+    /// The rectangle (x0, y0, x1, y1 in the atlas's pixels, as `gl_FragCoord` reads them) each view
+    /// of a caster without a viewport index keeps (`shadowcaster.frag`).
+    static let shadowRectMember = "g_ViewportShadowRect"
+
+    /// Each view's render matrix moved from its viewport onto `atlas`'s whole viewport, and the
+    /// viewport as a pixel rectangle. The translated vertex stage negates clip y after the matrix
+    /// (see `clipFixup`), so the vertical offset goes in negated.
+    static func placedViews(_ views: [(matrix: simd_float4x4, viewport: SIMD4<Int>)],
+                            atlas: SIMD2<Int>) -> (matrices: [Float], rects: [Float]) {
+        let width = Float(atlas.x), height = Float(atlas.y)
+        var matrices: [simd_float4x4] = []
+        var rects: [Float] = []
+        for (matrix, viewport) in views {
+            let x = Float(viewport.x), y = Float(viewport.y), w = Float(viewport.z), h = Float(viewport.w)
+            let scale = SIMD2(w / width, h / height)
+            let offset = SIMD2((w + 2 * x) / width - 1, 1 - (h + 2 * y) / height)
+            let place = simd_float4x4(rows: [SIMD4(scale.x, 0, 0, offset.x), SIMD4(0, scale.y, 0, -offset.y),
+                                             SIMD4(0, 0, 1, 0), SIMD4(0, 0, 0, 1)])
+            matrices.append(place * matrix)
+            rects += [x, y, x + w, y + h]
+        }
+        return (flatten(matrices), rects)
+    }
+
     static let clipFixup = simd_float4x4(rows: [SIMD4(1, 0, 0, 0), SIMD4(0, -1, 0, 0), SIMD4(0, 0, 2, -1), SIMD4(0, 0, 0, 1)])
 
     /// A batch of views: their render matrices and viewport rectangles.
@@ -405,10 +435,11 @@ final class SceneShadowPass: @unchecked Sendable {
         }
 
         /// Records `draw` once per view, `matrices` its views' render matrices.
-        mutating func add(_ draw: MeshDraw, matrices: [Float], instances: Int) {
+        mutating func add(_ draw: MeshDraw, matrices: [Float], rects: [Float]? = nil, instances: Int) {
             var range: Range<Int>?
             if let program = draw.uniforms {
                 program.write(matrices, member: "g_ViewportViewProjectionMatrices")
+                if let rects { program.write(rects, member: SceneShadowPass.shadowRectMember) }
                 let start = uniformBytes.count
                 uniformBytes.append(contentsOf: program.bytes)
                 range = start..<uniformBytes.count

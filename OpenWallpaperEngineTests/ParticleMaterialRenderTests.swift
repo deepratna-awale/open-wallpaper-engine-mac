@@ -509,7 +509,7 @@ final class ParticleMaterialRenderTests: XCTestCase {
     func testEveryParticleUniformHasASource() throws {
         _ = try Fixtures.assets()
         let particleUniforms: Set = ["g_OrientationRight", "g_OrientationUp", "g_OrientationForward", "g_EyePosition",
-                                     "g_RenderVar0", "g_RenderVar1"]
+                                     "g_RenderVar0", "g_RenderVar1", "g_ParticleNearFadePlane"]
         let sheet = SpriteSheet(columns: 2, rows: 2, frames: 4, duration: 1)
         for (name, spriteSheet) in [("sprite", nil), ("sprite", sheet), ("spritetrail", nil), ("rope", nil),
                                     ("ropetrail", nil)] as [(String, SpriteSheet?)] {

@@ -208,7 +208,8 @@ final class SceneScriptModuleCompilerTests: XCTestCase {
     func testWEJSModulesCompile() throws {
         _ = try Fixtures.assets()
         let modules = SceneScriptPrelude.load().modules
-        XCTAssertEqual(Set(modules.map(\.name)), ["wemath", "wevector", "wecolor"])
+        // Build 27318331 adds `quickeffects` (the Quick Effects layers' weather controller).
+        XCTAssertTrue(Set(["wemath", "wevector", "wecolor"]).isSubset(of: modules.map(\.name)))
         for module in modules {
             XCTAssertNoThrow(try compiler.compile(module.source), module.name)
         }

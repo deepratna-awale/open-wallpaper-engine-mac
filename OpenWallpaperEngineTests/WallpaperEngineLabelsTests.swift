@@ -15,15 +15,28 @@ final class WallpaperEngineLabelsTests: XCTestCase {
         XCTAssertNil(labels.translation("My own label"))
     }
 
-    /// The user's language overlays English; a key the language lacks stays English.
+    /// The user's language overlays English.
     func testTheUsersLanguageOverlaysEnglish() throws {
         let english = WallpaperEngineLabels.load(assets: try bundledAssets(), languages: ["en"])
         let german = WallpaperEngineLabels.load(assets: try bundledAssets(), languages: ["de-DE", "en"])
         XCTAssertEqual(german.translation("ui_editor_properties_speed"), "Geschwindigkeit")
-        let lithuanian = WallpaperEngineLabels.load(assets: try bundledAssets(), languages: ["lt"])
-        XCTAssertEqual(lithuanian.translation("ui_editor_properties_blend_mode"),
-                       english.translation("ui_editor_properties_blend_mode"),
-                       "Lithuanian has 320 keys; the rest read in English")
+        XCTAssertEqual(english.translation("ui_editor_properties_speed"), "Speed")
+    }
+
+    /// A key the user's language lacks reads in English. (WE's own locales are complete since
+    /// build 27318331, so this one is made up.)
+    func testAKeyTheLanguageLacksReadsInEnglish() throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: "owe-labels-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let locale = root.appending(path: "locale")
+        try FileManager.default.createDirectory(at: locale, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: root.appending(path: "assets"), withIntermediateDirectories: true)
+        try Data(#"{ "ui_editor_properties_speed" : "Speed", "ui_editor_properties_blend_mode" : "Blend mode" }"#.utf8)
+            .write(to: locale.appending(path: "ui_en-us.json"))
+        try Data(#"{ "ui_editor_properties_speed" : "Greitis" }"#.utf8).write(to: locale.appending(path: "ui_lt-lt.json"))
+        let lithuanian = WallpaperEngineLabels.load(assets: root.appending(path: "assets"), languages: ["lt"])
+        XCTAssertEqual(lithuanian.translation("ui_editor_properties_speed"), "Greitis")
+        XCTAssertEqual(lithuanian.translation("ui_editor_properties_blend_mode"), "Blend mode")
     }
 
     /// An install keeps `locale` beside `assets`; the bundled tree keeps it inside.

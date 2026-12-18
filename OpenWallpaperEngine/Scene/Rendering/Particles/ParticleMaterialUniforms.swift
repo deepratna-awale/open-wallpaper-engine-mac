@@ -173,9 +173,16 @@ struct ParticleMaterialUniforms {
         return result
     }
 
+    /// `g_ParticleNearFadePlane` (build 27318331's geometry stage, `common_particles.h`): a clip-space
+    /// plane whose distance, through `smoothstep(0, 1, …)`, scales a sprite's alpha. Clip w: an
+    /// orthographic scene never fades and a perspective one only within one unit of the eye.
+    /// shortcut: WE's own plane comes from the camera and isn't read out of `wallpaper64.exe` yet;
+    /// replace this with it once it is.
+    static let nearFadePlane = SIMD4<Float>(0, 0, 0, 1)
+
     /// The block members `patch` writes, looked up once per layout.
     struct Members {
-        let right, up, forward, eye, renderVar0, renderVar1: UniformMember?
+        let right, up, forward, eye, renderVar0, renderVar1, nearFadePlane: UniformMember?
 
         init(_ layout: UniformLayout) {
             right = layout.members["g_OrientationRight"]
@@ -184,6 +191,7 @@ struct ParticleMaterialUniforms {
             eye = layout.members["g_EyePosition"]
             renderVar0 = layout.members["g_RenderVar0"]
             renderVar1 = layout.members["g_RenderVar1"]
+            nearFadePlane = layout.members["g_ParticleNearFadePlane"]
         }
     }
 
@@ -197,6 +205,7 @@ struct ParticleMaterialUniforms {
             (members.eye, Self.flat(eyePosition)),
             (members.renderVar0, Self.flat(renderVars[0] ?? .zero)),
             (members.renderVar1, Self.flat(renderVars[1] ?? .zero)),
+            (members.nearFadePlane, Self.flat(Self.nearFadePlane)),
         ]
         for (member, components) in values {
             guard let member else { continue }

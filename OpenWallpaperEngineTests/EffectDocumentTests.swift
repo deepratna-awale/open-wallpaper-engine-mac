@@ -50,7 +50,8 @@ final class EffectDocumentTests: XCTestCase {
             effects += 1
             materials += count
         }
-        XCTAssertEqual(effects, 46)
+        // 46 built-in effects until build 27318331, which ships 48.
+        XCTAssertGreaterThanOrEqual(effects, 46)
         XCTAssertGreaterThan(materials, effects)
         XCTAssertEqual(failures.messages, [])
     }

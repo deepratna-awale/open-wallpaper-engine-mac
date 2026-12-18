@@ -80,6 +80,9 @@ final class ShaderVariantCacheTests: XCTestCase {
         // The pair is linked by the front end's tokens (`HLSLLinkage`), and GLSL reserved words
         // (`sample` among them) get WE's names back in the SPIR-V (17).
         17: "95a45d2171d4007ac07cc05efd80b54c9735975d005c80092a3844ba9cd65cd1",
+        // Headers keep the `#if` they're included under, `HINT_LOOP`, and an effect's own shaders
+        // folder for its includes (18), recorded on WE build 27318331's assets.
+        18: "1e0be81873d89e381467c73b443b2fa059f672d3f8074e94babaa45d0eac5193",
     ]
 
     /// Fails when translated output changes without a `revision` bump, which would let users keep

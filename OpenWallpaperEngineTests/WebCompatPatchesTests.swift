@@ -35,6 +35,8 @@ final class WebCompatPatchesTests: XCTestCase {
 
     func testBundledWebPatchesParse() throws {
         let root = try Fixtures.assets().appending(path: "zcompat/web")
+        // WE dropped its web patches in build 27318331; older asset builds still carry them.
+        try XCTSkipUnless(FileManager.default.fileExists(atPath: root.path), "these assets have no web patches")
         let files = try FileManager.default.contentsOfDirectory(atPath: root.path).filter { $0.hasSuffix(".json") }
         XCTAssertFalse(files.isEmpty)
         for file in files {

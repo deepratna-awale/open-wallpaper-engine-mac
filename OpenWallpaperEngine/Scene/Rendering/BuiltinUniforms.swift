@@ -335,8 +335,9 @@ enum BuiltinUniforms {
         case "Translation": return flat(info?.spriteTranslation ?? .zero)
         case "MipMapInfo": return [Float(info?.mipCount ?? 1)]
         case "Texel":
-            guard let info, info.allocatedSize.x > 0, info.allocatedSize.y > 0 else { return [0, 0] }
-            return flat(1 / info.allocatedSize)
+            // (1/w, 1/h, w, h): build 27318331's morph and shadow code read the size from zw.
+            guard let info, info.allocatedSize.x > 0, info.allocatedSize.y > 0 else { return [0, 0, 0, 0] }
+            return flat(1 / info.allocatedSize) + flat(info.allocatedSize)
         default: return [0]
         }
     }

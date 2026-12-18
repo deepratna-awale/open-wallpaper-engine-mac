@@ -413,7 +413,7 @@ final class ModelRenderTests: XCTestCase {
                                             mesh: ModelMeshCombos(mesh: mesh, bones: 0, morphTargets: false))
         guard case .fbo(let name)? = composite.pass.textures[0] else { return XCTFail("g_Texture0") }
         XCTAssertEqual(name, "_rt_imageLayerComposite_12_a")
-        XCTAssertEqual(composite.pass.variant?.combos["ALPHATOCOVERAGE"], 1)
+        XCTAssertEqual(composite.pass.variant?.combos["ALPHATOCOVERAGE"], try BuiltinShader.reads("ALPHATOCOVERAGE", in: "generic4") ? 1 : nil)
         XCTAssertTrue(composite.isOpaque && composite.alphaToCoverage)
         let unreflecting = try materials.build(materialPath: "materials/reflection.json",
                                                mesh: ModelMeshCombos(mesh: mesh, bones: 0, morphTargets: false))
@@ -426,7 +426,7 @@ final class ModelRenderTests: XCTestCase {
     func testAdditiveBlendingSetsItsCombo() throws {
         let additive = try materials.build(materialPath: "materials/additive.json",
                                            mesh: ModelMeshCombos(mesh: Self.cube(), bones: 0, morphTargets: false))
-        XCTAssertEqual(additive.pass.variant?.combos["ADDITIVE"], 1)
+        XCTAssertEqual(additive.pass.variant?.combos["ADDITIVE"], try BuiltinShader.reads("ADDITIVE", in: "generic4") ? 1 : nil)
         XCTAssertEqual(ImageMaterialPlanBuilder.blendingCombos(blending: "additive"), ["ADDITIVE": 1])
         XCTAssertEqual(ImageMaterialPlanBuilder.blendingCombos(blending: "AlphaToCoverage"), ["ALPHATOCOVERAGE": 1])
         XCTAssertEqual(ImageMaterialPlanBuilder.blendingCombos(blending: "translucent"), [:])
