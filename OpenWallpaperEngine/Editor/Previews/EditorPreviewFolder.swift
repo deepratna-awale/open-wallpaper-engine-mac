@@ -38,6 +38,11 @@ enum EditorPreviewFolder {
                                                        is3D: is3D, framing: framing), in: folder)
             return framing.frame
         case .particlePreset(let directory, let index, let is3D):
+            if let preview = wePreview(of: subject) {
+                try copyFolder(preview.folder, into: folder)
+                try markScene(in: folder)
+                return preview.frame
+            }
             let presetFolder = URL(filePath: directory, directoryHint: .isDirectory)
             guard let preset = ParticlePresetCatalog.preset(in: presetFolder, translate: { _ in nil }),
                   let variant = preset.variants.first(where: { $0.id == index }) else {
@@ -52,6 +57,26 @@ enum EditorPreviewFolder {
             try store(EditorPreviewScene.particleFiles(objects: objects, is3D: is3D, framing: framing), in: folder)
             return framing.frame
         }
+    }
+
+    /// WE's own preview of a preset variant (its `preview` project, as WE's preset browser plays
+    /// it): the project's folder, and a frame of its orthographic scene's size, drawn at that size.
+    /// Nil for any other subject, or a variant without a preview WE's assets ship.
+    static func wePreview(of subject: EditorPreviewSubject) -> (folder: URL, frame: EditorPreviewScene.Frame)? {
+        guard case .particlePreset(let directory, let index, _) = subject else { return nil }
+        let presetFolder = URL(filePath: directory, directoryHint: .isDirectory)
+        // Optional: a preview that can't be read falls back to the generated scene.
+        guard let preset = ParticlePresetCatalog.preset(in: presetFolder, translate: { _ in nil }),
+              let project = preset.variants.first(where: { $0.id == index })?.preview,
+              let projectURL = AssetPathResolver.fileURL(project, in: presetFolder),
+              case let previewFolder = projectURL.deletingLastPathComponent(),
+              let sceneFile = (try? WEProjectFile.json(in: previewFolder))?["file"] as? String,
+              let sceneURL = AssetPathResolver.fileURL(sceneFile, in: previewFolder),
+              let scene = try? TolerantJSON.object(from: AssetPathResolver.readRegularFile(at: sceneURL)) as? [String: Any],
+              let size = (scene["general"] as? [String: Any])?["orthogonalprojection"] as? [String: Any],
+              let width = (size["width"] as? NSNumber)?.intValue, let height = (size["height"] as? NSNumber)?.intValue,
+              width > 0, height > 0 else { return nil }
+        return (previewFolder, EditorPreviewScene.Frame(width: width, height: height, pixelWidth: width, pixelHeight: height))
     }
 
     /// How long the particle systems of the preview written in `folder` take to play out
@@ -218,6 +243,29 @@ enum EditorPreviewFolder {
             let url = try destination(path, in: folder)
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             try data.write(to: url, options: .atomic)
+        }
+    }
+
+    /// Some of WE's preview projects don't say they're scenes, which WE's browser plays as scenes
+    /// all the same: the copy in `folder` says so, so the library loads it.
+    private static func markScene(in folder: URL) throws {
+        guard var project = try WEProjectFile.json(in: folder) else { return }
+        guard (project["type"] as? String)?.isEmpty ?? true else { return }
+        project["type"] = "scene"
+        try store([WEProjectFile.fileName: try CheckedJSONSerialization.data(withJSONObject: project, options: [])], in: folder)
+    }
+
+    /// Every regular file under `source`, at the same path in `folder`.
+    private static func copyFolder(_ source: URL, into folder: URL) throws {
+        let root = source.standardizedFileURL.path(percentEncoded: false)
+        guard let files = FileManager.default.enumerator(at: source, includingPropertiesForKeys: [.isRegularFileKey]) else {
+            throw Failure.unreadable(root)
+        }
+        for case let file as URL in files {
+            guard (try? file.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true else { continue }
+            let path = String(file.standardizedFileURL.path(percentEncoded: false).dropFirst(root.count))
+                .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+            try copy(file, to: path, in: folder)
         }
     }
 

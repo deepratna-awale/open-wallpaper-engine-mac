@@ -18,6 +18,9 @@ public struct ParticlePreset: Identifiable, Hashable, Sendable {
         /// in its `dependencies`), which WE's editor copies into the project as it does an added
         /// effect's.
         public var effects: [String] = []
+        /// WE's own preview of it (`preview`): a project, relative to the preset's folder, that its
+        /// browser plays; nil without one.
+        public var preview: String?
 
         /// It adds particle systems only (the particle browser's presets); otherwise its objects are
         /// other layers (text, a light-shaft shape), which Add Layer › Preset offers.
@@ -107,6 +110,7 @@ public enum ParticlePresetCatalog {
             var result = ParticlePreset.Variant(id: index, title: labels[index] ?? fallback, objects: objects,
                                                 dependencies: dependencies)
             result.effects = listed.compactMap { ($0 as? [String: Any])?["file"] as? String }
+            result.preview = (variant["preview"] as? String).flatMap { $0.isEmpty ? nil : $0 }
             switch contents {
             case .particles: return result.addsParticlesOnly ? result : nil
             case .layers: return result.addsParticlesOnly ? nil : result
