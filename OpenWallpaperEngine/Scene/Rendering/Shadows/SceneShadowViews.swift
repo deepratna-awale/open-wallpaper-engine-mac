@@ -103,10 +103,26 @@ enum SceneShadowViews {
 
     /// A point light's projection (light+0x338): aspect 1, near `max(0.05, lightsourcesize)`
     /// (1 in an orthographic scene), far `max(radius, near + 0.01)`, reversed.
-    static func pointProjection(_ light: SceneLight, quality: Int, orthographic: Bool) -> simd_float4x4 {
+    ///
+    /// With soft shadows at high or ultra (`softShadowMapSize`, the map's side), build 27428392
+    /// narrows the x and y scale so the widest PCSS filter stays inside each face
+    /// (0x14028df45…0x14028e096): r = `shadowPenumbra` × the filter's most texels (12 at high,
+    /// 24 at ultra); per face side s (the map's ½ wide, ⅓ high), `1 − 2(min((s − 2)/4, r) + 1)/s`,
+    /// at most the unnarrowed scale.
+    static func pointProjection(_ light: SceneLight, quality: Int, orthographic: Bool,
+                                softShadowMapSize: Int? = nil) -> simd_float4x4 {
         let near = orthographic ? 1 : max(0.05, light.lightSourceSize)
         let far = max(light.radius, near + 0.01)
-        return SceneCamera.perspective(fovDegrees: pointFieldOfView(quality: quality), aspect: 1, near: near, far: far)
+        var projection = SceneCamera.perspective(fovDegrees: pointFieldOfView(quality: quality), aspect: 1, near: near, far: far)
+        let penumbra = light.shadowPenumbra
+        guard let size = softShadowMapSize, quality >= 3, penumbra > 0 else { return projection }
+        let radius = penumbra * (quality == 3 ? 12 : 24)
+        func scale(_ side: Float, _ unnarrowed: Float) -> Float {
+            min(1 - 2 * (min((side - 2) * 0.25, radius) + 1) / side, unnarrowed)
+        }
+        projection.columns.0.x = scale(Float(size / 2), projection.columns.0.x)
+        projection.columns.1.y = scale(Float(size / 3), projection.columns.1.y)
+        return projection
     }
 
     /// `g_LFeature_ShadowPointProjection` (light+0x320): (P22, P32, P23, P33).

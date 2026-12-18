@@ -59,12 +59,17 @@ struct SceneVolumetricLight: Equatable {
     /// up, then a square perspective of twice the outer cone, from 0.05 (1 in an orthographic
     /// scene) to the radius.
     static func spotProjection(light: SceneLight, world: simd_float4x4, orthographic: Bool) -> simd_float4x4 {
-        let near: Float = orthographic ? 1 : 0.05
-        let far = max(light.radius, near + 0.01)
         let axis = { (column: SIMD4<Float>) in SIMD3(column.x, column.y, column.z) }
         let position = axis(world.columns.3)
         let view = lookAt(eye: position, forward: axis(world.columns.0), up: axis(world.columns.1))
-        return perspective(fieldOfView: 2 * light.outerCone * .pi / 180, aspect: 1, near: near, far: far) * view
+        return spotPerspective(light: light, orthographic: orthographic) * view
+    }
+
+    /// The perspective part of `spotProjection`, without the light's view.
+    static func spotPerspective(light: SceneLight, orthographic: Bool) -> simd_float4x4 {
+        let near: Float = orthographic ? 1 : 0.05
+        let far = max(light.radius, near + 0.01)
+        return perspective(fieldOfView: 2 * light.outerCone * .pi / 180, aspect: 1, near: near, far: far)
     }
 
     /// Right-handed: the view looks down −z. WE's light view (0x14025d4b3…0x14025d8d3) normalises

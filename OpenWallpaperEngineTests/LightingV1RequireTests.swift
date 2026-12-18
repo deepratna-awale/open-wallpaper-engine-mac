@@ -256,7 +256,7 @@ final class LightingV1RequireTests: XCTestCase {
         engine.clusteredLighting = true
         XCTAssertEqual(engine.combos(for: ["LIGHTING": 1]),
                        ["LIGHTS_DIRECTIONAL": 2, "LIGHTS_DIRECTIONAL_SHADOW": 1, "LIGHTS_SHADOW_MAPPING_QUALITY": 3,
-                        "REVERSEDEPTH": 1])
+                        "SHADOW_PCSS_ENABLED": 0, "REVERSEDEPTH": 1])
         let unshadowed = engine.combos(for: ["LIGHTING": 1, "RECEIVESHADOWS": 0])
         XCTAssertEqual(unshadowed["LIGHTS_DIRECTIONAL"], 2)
         XCTAssertEqual(unshadowed["LIGHTS_DIRECTIONAL_SHADOW"], 0)
@@ -269,6 +269,31 @@ final class LightingV1RequireTests: XCTestCase {
         XCTAssertTrue(noBudget.castsShadows)
         noBudget.shadowQuality = 0
         XCTAssertFalse(noBudget.castsShadows)
+    }
+
+    /// Soft shadows: `SHADOW_PCSS_ENABLED` = 1 on a lit material that receives shadows, only with
+    /// the setting on and shadows at high or ultra (0x1401c7d6c…0x1401c7dee); the content is
+    /// rebuilt when that changes.
+    func testSoftShadowsCombo() {
+        var settings = SceneRenderSettings()
+        settings.softShadows = true
+        settings.shadows = .medium
+        XCTAssertFalse(settings.softShadowsActive, "WE greys the option out below high")
+        let medium = settings.contentKey
+        settings.shadows = .high
+        XCTAssertTrue(settings.softShadowsActive)
+        XCTAssertNotEqual(settings.contentKey, medium)
+        settings.shadows = .ultra
+        XCTAssertTrue(settings.softShadowsActive)
+        settings.softShadows = false
+        XCTAssertFalse(settings.softShadowsActive)
+
+        var engine = SceneEngineCombos(sceneOrtho: false, lightBudget: WELightConfig(spot: 1, spotShadow: 1), shadowQuality: 3)
+        engine.clusteredLighting = true
+        engine.softShadows = true
+        XCTAssertEqual(engine.combos(for: ["LIGHTING": 1])["SHADOW_PCSS_ENABLED"], 1)
+        XCTAssertEqual(engine.combos(for: ["LIGHTING": 1, "RECEIVESHADOWS": 0])["SHADOW_PCSS_ENABLED"], 0)
+        XCTAssertNil(engine.combos(for: ["LIGHTING": 0])["SHADOW_PCSS_ENABLED"])
     }
 
     // MARK: - Translation

@@ -19,6 +19,8 @@ final class ImageMaterialRenderer: @unchecked Sendable {
     private let clampSampler: MTLSamplerState
     /// `_rt_shadowAtlas`'s comparison sampler (`SceneShadowAtlas.makeSampler`).
     private let shadowSampler: MTLSamplerState
+    /// `g_TextureShadowAtlasRaw`'s plain sampler (`SceneShadowAtlas.makeRawSampler`).
+    private let rawShadowSampler: MTLSamplerState
     private let repeatSampler: MTLSamplerState
     /// A zero texel: `_alias_lightCookie` without a packed cookie spot (WE's alias is empty, which
     /// D3D reads as zeros).
@@ -110,7 +112,8 @@ final class ImageMaterialRenderer: @unchecked Sendable {
             return device.makeSamplerState(descriptor: descriptor)
         }
         guard let clamp = sampler(.clampToEdge), let wrap = sampler(.repeat),
-              let shadow = SceneShadowAtlas.makeSampler(device: device) else { return nil }
+              let shadow = SceneShadowAtlas.makeSampler(device: device),
+              let raw = SceneShadowAtlas.makeRawSampler(device: device) else { return nil }
         let zeroDescriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: 1, height: 1, mipmapped: false)
         zeroDescriptor.usage = .shaderRead
         guard let zeroTexel = device.makeTexture(descriptor: zeroDescriptor) else { return nil }
@@ -119,6 +122,7 @@ final class ImageMaterialRenderer: @unchecked Sendable {
         zeroTexture = zeroTexel
         clampSampler = clamp
         shadowSampler = shadow
+        rawShadowSampler = raw
         repeatSampler = wrap
     }
 
@@ -444,7 +448,7 @@ final class ImageMaterialRenderer: @unchecked Sendable {
                 textureInfo.append((slot, texture, sampler, source.contentSize, draw.assetSprite?(key, source)))
             case .fbo(SceneShadowAtlas.name):
                 guard let atlas = draw.shadowAtlas else { return nil }
-                textureInfo.append((slot, atlas, shadowSampler, nil, nil))
+                textureInfo.append((slot, atlas, SceneShadowAtlas.readsRaw(slot: slot) ? rawShadowSampler : shadowSampler, nil, nil))
             case .fbo(SceneLightCookie.name):
                 // The last packed cookie spot's texture, else the zero texel.
                 if let cookie = draw.frame.lighting.cookie, let texture = draw.assetTexture(cookie.key, cookie.source) {

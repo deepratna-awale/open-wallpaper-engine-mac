@@ -1007,7 +1007,7 @@ extension SceneMetalRenderer {
                             timeline: { self.timelines.objectField(object.id, $0) })
             },
             shadows: renderSettings.shadows != .disabled, shadowQuality: renderSettings.shadows.level,
-            reducedShadowMaps: renderSettings.cheaperShadows,
+            reducedShadowMaps: renderSettings.cheaperShadows, softShadows: renderSettings.softShadowsActive,
             orthographic: !isPerspective, shadowAtlasExtent: shadowPass?.atlas.extent ?? .zero, cameraShake: shake,
             eyePosition: eye, viewForward: forward, zoom: frameZoom))
         frame.fog = frame.fog.live(number: { [unowned self] in self.sceneSetting($0) }, color: { scene.vector3($0) })

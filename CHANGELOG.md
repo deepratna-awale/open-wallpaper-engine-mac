@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Soft shadows (PCSS).** Settings › Performance has Wallpaper Engine's "Soft shadows (PCSS)" option (its `pcss` setting, off by default), available with Shadows at High or Ultra as in Wallpaper Engine. With it on, shadow edges widen with the distance from what casts them, by each light's `penumbra`, for spot, point and directional lights, using Wallpaper Engine's own formulas. ([#731](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/731))
+
 ### Fixed
 
 - **Quick Effects scripts run.** Wallpaper Engine 2.9's Quick Effects projects bind layers to callbacks of its `quickeffects` module (`export { applyRainAngle as applyUserProperties } from 'quickeffects'`). Re-exports now compile, the module's `thisLayer` and `thisObject` are the calling script's as in Wallpaper Engine, objects without an `id` get their layer, and particle scripts can set `instance.controlpointangle0…7`, so rain angle, rain depth and light density follow their user properties. ([#732](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/732))

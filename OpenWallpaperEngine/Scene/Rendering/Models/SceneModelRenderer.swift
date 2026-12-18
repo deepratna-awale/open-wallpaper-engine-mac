@@ -24,6 +24,8 @@ final class SceneModelRenderer: SceneModelDrawing, @unchecked Sendable {
     private let repeatSampler: MTLSamplerState
     /// `_rt_shadowAtlas`'s comparison sampler (`SceneShadowAtlas.makeSampler`).
     private let shadowSampler: MTLSamplerState
+    /// `g_TextureShadowAtlasRaw`'s plain sampler (`SceneShadowAtlas.makeRawSampler`).
+    private let rawShadowSampler: MTLSamplerState
     /// WE's "morph" texture stand-in for a `MORPHING` mesh without targets, and the meshes' own.
     private let emptyMorphTexture: MTLTexture
     let morphTextures: SceneMorphTextureCache
@@ -118,12 +120,14 @@ final class SceneModelRenderer: SceneModelDrawing, @unchecked Sendable {
         morph.usage = .shaderRead
         guard let clamp = sampler(.clampToEdge), let wrap = sampler(.repeat), let zero = device.makeBuffer(length: 64),
               let morphTexture = device.makeTexture(descriptor: morph),
-              let shadow = SceneShadowAtlas.makeSampler(device: device) else { return nil }
+              let shadow = SceneShadowAtlas.makeSampler(device: device),
+              let raw = SceneShadowAtlas.makeRawSampler(device: device) else { return nil }
         morphTexture.replace(region: MTLRegionMake2D(0, 0, 1, 1), mipmapLevel: 0, withBytes: [UInt16](repeating: 0, count: 4),
                              bytesPerRow: 8)
         clampSampler = clamp
         repeatSampler = wrap
         shadowSampler = shadow
+        rawShadowSampler = raw
         zeroAttributes = zero
         emptyMorphTexture = morphTexture
         morphTextures = SceneMorphTextureCache(device: device)
@@ -534,7 +538,7 @@ final class SceneModelRenderer: SceneModelDrawing, @unchecked Sendable {
                 bound.append((slot, texture, clampSampler, nil))
             case .fbo(SceneShadowAtlas.name):
                 guard let atlas = draw.shadowAtlas else { return nil }
-                bound.append((slot, atlas, shadowSampler, nil))
+                bound.append((slot, atlas, SceneShadowAtlas.readsRaw(slot: slot) ? rawShadowSampler : shadowSampler, nil))
             case .fbo(ScenePlanarReflection.name):
                 guard let reflection = draw.planarReflection else { return nil }
                 bound.append((slot, reflection, clampSampler, nil))

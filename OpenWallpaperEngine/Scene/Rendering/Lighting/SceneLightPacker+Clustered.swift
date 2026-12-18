@@ -13,7 +13,7 @@ import simd
 /// - `g_LCluster_Direction`: a spot's axis and cone scale; a point's projection scale in `xy`
 ///   (its cube faces' `cot(fov/2)`); a tube's other end.
 /// - `g_LCluster_Extra`: the cone bias, the flags (1 shadow, 2 cookie, 4 a spot's projection),
-///   the projection index, the penumbra.
+///   the projection index, the penumbra (`SceneLight.shadowPenumbra`).
 ///
 /// A light with a shadow or a cookie takes the next of `LightingV1Clustered.projectionCapacity`
 /// projections (`g_LCluster_Projection`, `…ProjectionTransform`, `…PointProjection`); past them it
@@ -77,6 +77,8 @@ private struct ClusteredList {
     private(set) var cookie: String?
     private var projectionTransform = [SIMD4<Float>](repeating: .zero, count: LightingV1Clustered.projectionCapacity)
     private var cascadeTransform: [SIMD4<Float>] = []
+    /// Per cascade: the penumbra and the cascade's depth range over its box size.
+    private var cascadeParams: [SIMD4<Float>] = []
 
     init(budget: WELightConfig, shadows: Bool, shadowContext: SceneLightPacker.ShadowContext?) {
         self.budget = budget
@@ -119,7 +121,7 @@ private struct ClusteredList {
         origin.append(SIMD4(position, light.radius))
         color.append(SIMD4(light.color * light.intensity, light.exponent))
         direction.append(axis)
-        extra.append(SIMD4(bias, flags, Float(projectionIndex), 0))
+        extra.append(SIMD4(bias, flags, Float(projectionIndex), light.shadowPenumbra))
         pointSpotCount += 1
     }
 
@@ -141,6 +143,10 @@ private struct ClusteredList {
             return
         }
         shadowedDirectional.append(values)
+        // `g_LFeature_ShadowParams` (0x14018934c…0x14018938a), whatever the shadows setting.
+        cascadeParams += SceneShadowViews.cascadePairs(light.cascadeDistances).map {
+            SIMD4(light.shadowPenumbra, $0.y / $0.x, 0, 0)
+        }
         guard let context = shadowContext, context.quality > 0 else {
             cascades += [simd_float4x4](repeating: simd_float4x4(), count: 3)
             return
@@ -164,7 +170,8 @@ private struct ClusteredList {
         let light = entry.light
         let size = SceneShadowAtlas.mapSize(quality: max(context.quality, 1), reduced: context.reduced)
         if light.kind == .point {
-            let view = SceneShadowViews.pointProjection(light, quality: max(context.quality, 1), orthographic: context.orthographic)
+            let view = SceneShadowViews.pointProjection(light, quality: max(context.quality, 1), orthographic: context.orthographic,
+                                                        softShadowMapSize: context.softShadows ? size : nil)
             let info = SceneShadowViews.projectionInfo(view)
             // Only the face scale is read from it (`packPointOrSpot`); the shaders project with
             // the transform and the projection info.
@@ -179,7 +186,10 @@ private struct ClusteredList {
         }
         let view = SceneShadowViews.spot(light, world: entry.world, orthographic: context.orthographic)
         projection.append(view)
-        pointProjection.append(SceneShadowViews.projectionInfo(view))
+        // The perspective's alone (0x14028de72): the soft shadows' `LinearizeShadowDepth` turns
+        // the map's depths back into distances from the light with it.
+        pointProjection.append(SceneShadowViews.projectionInfo(
+            SceneVolumetricLight.spotPerspective(light: light, orthographic: context.orthographic)))
         if shadowed {
             shadowFrame.maps.append(SceneShadowMap(kind: .spot, lightID: entry.id, size: size,
                                                    renderViews: [SceneShadowViews.biased(view, by: SceneShadowViews.spotBias)],
@@ -239,7 +249,7 @@ private struct ClusteredList {
             result["g_LFeature_ShadowProjection"] = matrices(cascades, to: cascadeCount)
             result["g_LFeature_ShadowProjectionTransform"] = padded(cascadeTransform, to: cascadeCount)
             // The soft shadows' (PCSS) parameters, which only `SHADOW_PCSS_ENABLED` reads.
-            result["g_LFeature_ShadowParams"] = padded([], to: cascadeCount)
+            result["g_LFeature_ShadowParams"] = padded(cascadeParams, to: cascadeCount)
         }
         return result
     }

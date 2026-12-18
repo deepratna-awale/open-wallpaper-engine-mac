@@ -38,6 +38,9 @@ enum SceneLightPacker {
         var forward: SIMD3<Float>
         var orthographic: Bool
         var atlasExtent = SIMD2<Int>.zero
+        /// Soft shadows (PCSS) are on: the setting, with shadows at high or ultra
+        /// (`SceneRenderSettings.softShadowsActive`).
+        var softShadows = false
     }
 
     /// The `LightingV1` arrays by uniform name, flattened per element (`vec4` 4 floats, `mat4`
