@@ -12,8 +12,9 @@
     const IModelData = global.IModelData;
     // WE's baseclasses.js defines the class; without it (logged at load) there is no model data.
     if (typeof IModelData !== 'function') return;
-    const FORMAT = ['position', 'normal', 'tangentSigned', 'uv', 'color'];
-    const FLOATS = { position: 3, normal: 3, tangentSigned: 4, uv: 2, color: 4 };
+    // `uv` or `uvVec4` (WE 2.9), at most one of them.
+    const FORMAT = ['position', 'normal', 'tangentSigned', 'uv', 'uvVec4', 'color'];
+    const FLOATS = { position: 3, normal: 3, tangentSigned: 4, uv: 2, uvVec4: 4, color: 4 };
 
     function fail(message) { throw new Error(message); }
 
@@ -38,7 +39,7 @@
         let last = -1, stride = 0;
         config.vertexFormat.forEach(function (name) {
             const index = FORMAT.indexOf(name);
-            if (index <= last) fail('Vertex format in incorrect order.');
+            if (index <= last || (name === 'uvVec4' && last === 3)) fail('Vertex format in incorrect order.');
             last = index;
             stride += FLOATS[name];
         });

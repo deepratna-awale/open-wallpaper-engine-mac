@@ -372,6 +372,7 @@ extension SceneMetalRenderer {
             pixelsPerPoint: Double(drawablePixelsPerPoint), isScreensaver: rendersScreenSaver)
         input.environment.zoom = frameZoom
         input.environment.isRunningInEditor = runsInEditor
+        input.environment.perspectiveCanvasFov = isPerspective ? nil : spatial.camera.sceneFov
         input.input = SceneScriptInput(cursorScreenPosition: cursorScreenPixels(viewports),
                                        cursorLeftDown: leftDown)
         // The cursor tracks the drawn plane; scripts and their hit tests see WE's world under it.

@@ -69,6 +69,31 @@ final class SceneScriptEngineTests: XCTestCase {
         XCTAssertEqual(fixture.evaluate("engine.isLandscape()")?.toBool(), false)
     }
 
+    /// `thisScene.getPerspectiveCanvas()` (WE 2.9, wallpaper64.exe 0x140181990): an orthographic
+    /// scene's perspective camera at (h/2)/tan(fov/2) above the canvas centre, and the canvas
+    /// corners on the plane it frames; undefined in a perspective scene.
+    func testThePerspectiveCanvasFramesTheCanvas() throws {
+        _ = try Fixtures.assets()
+        var environment = SceneScriptEngineEnvironment(screenResolution: SIMD2(2560, 1440), canvasSize: SIMD2(1920, 1080))
+        environment.perspectiveCanvasFov = 50
+        let fixture = try makeFixture(environment: environment)
+        func canvas(_ expression: String) -> Double { fixture.evaluate("__rt.perspectiveCanvas()." + expression)?.toDouble() ?? .nan }
+        let distance = 540 / tan(25 * Double.pi / 180)
+        XCTAssertEqual(canvas("distance"), distance, accuracy: 1e-2)
+        XCTAssertEqual([canvas("eye.x"), canvas("eye.y"), canvas("eye.z")], [960, 540, canvas("distance")])
+        XCTAssertEqual(canvas("eye.z"), distance, accuracy: 1e-2)
+        XCTAssertEqual([canvas("topLeft.x"), canvas("topLeft.y"), canvas("topLeft.z")], [0, 1080, 0])
+        XCTAssertEqual([canvas("bottomLeft.x"), canvas("bottomLeft.y")], [0, 0])
+        XCTAssertEqual([canvas("bottomRight.x"), canvas("bottomRight.y")], [1920, 0])
+        XCTAssertEqual(fixture.evaluate("__rt.perspectiveCanvas().eye instanceof Vec3")?.toBool(), true)
+        // Every corner projects back onto the matching screen corner through the camera's fov.
+        let halfHeight = canvas("distance") * tan(25 * Double.pi / 180)
+        XCTAssertEqual(halfHeight, 540, accuracy: 1e-3)
+
+        fixture.engine.environment.perspectiveCanvasFov = nil
+        XCTAssertEqual(fixture.evaluate("typeof __rt.perspectiveCanvas()")?.toString(), "undefined", "a perspective scene")
+    }
+
     func testDeviceFlagsAreFunctions() throws {
         let fixture = try makeFixture()
         let flags = fixture.evaluate("""

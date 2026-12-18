@@ -101,8 +101,14 @@ extension SceneContentLoader {
             } else {
                 made = buildModels([object], wallpaperDir: wallpaperDir).first
             }
-            guard let built = made, built.plan != nil,
-                  let node = SceneTransformHierarchy3D(objects: [resolved]).nodes.values.first else { return nil }
+            guard let built = made, built.plan != nil else {
+                OWELog.error(.script, "createLayer: \(resolved.name ?? "a model")'s model didn't plan")
+                return nil
+            }
+            guard let node = SceneTransformHierarchy3D(objects: [resolved]).nodes.values.first else {
+                OWELog.error(.script, "createLayer: \(resolved.name ?? "a model") has no transform")
+                return nil
+            }
             let motion = SceneObjectMotion(object: resolved,
                                            bindings: SceneLayerBindings(object: resolved, builtWith: context))
             return .model(built, node: node, motion: motion)

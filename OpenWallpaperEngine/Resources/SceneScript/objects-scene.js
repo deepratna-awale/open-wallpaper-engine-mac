@@ -71,6 +71,8 @@
             return found === null ? -1 : objects.order.indexOf(found);
         }
 
+        getPerspectiveCanvas() { return rt.perspectiveCanvas(); }
+
         getInitialLayerConfig(layer) {
             const found = resolve(layer);
             if (found === null || typeof found._record.config !== 'string') return null;
