@@ -1,0 +1,43 @@
+{
+ "material": "materials/nearfade/square.json",
+ "maxcount": 1,
+ "starttime": 0,
+ "emitter": [
+  {
+   "name": "boxrandom",
+   "rate": 1000,
+   "origin": "0 0 0",
+   "distancemin": "0 0 0",
+   "distancemax": "0 0 0"
+  }
+ ],
+ "initializer": [
+  {
+   "name": "lifetimerandom",
+   "min": 100000,
+   "max": 100000
+  },
+  {
+   "name": "sizerandom",
+   "min": 0.11191383795719967,
+   "max": 0.11191383795719967
+  },
+  {
+   "name": "colorrandom",
+   "min": "255 255 255",
+   "max": "255 255 255"
+  },
+  {
+   "name": "alpharandom",
+   "min": 1,
+   "max": 1
+  }
+ ],
+ "operator": [
+  {
+   "name": "movement",
+   "gravity": "0 0 0",
+   "drag": 0
+  }
+ ]
+}

@@ -1,0 +1,99 @@
+{
+ "camera": {
+  "eye": "0.00000 0.00000 10.00000",
+  "center": "0.00000 0.00000 0.00000",
+  "up": "0.00000 1.00000 0.00000"
+ },
+ "general": {
+  "ambientcolor": "0.2 0.2 0.2",
+  "skylightcolor": "0.2 0.2 0.2",
+  "clearcolor": "0.00000 0.00000 0.00000",
+  "clearenabled": true,
+  "bloom": false,
+  "hdr": false,
+  "camerafade": false,
+  "cameraparallax": false,
+  "camerashake": false,
+  "camerapreview": true,
+  "fov": 50.0,
+  "nearz": 0.01,
+  "farz": 1000.0,
+  "zoom": 1.0,
+  "orthogonalprojection": null
+ },
+ "objects": [
+  {
+   "id": 1,
+   "name": "square-0.25",
+   "particle": "particles/square-0.25.json",
+   "origin": "-0.14507 0.00000 9.75000",
+   "angles": "0.00000 0.00000 0.00000",
+   "scale": "1.00000 1.00000 1.00000",
+   "visible": true
+  },
+  {
+   "id": 2,
+   "name": "square-0.5",
+   "particle": "particles/square-0.5.json",
+   "origin": "-0.20725 0.00000 9.50000",
+   "angles": "0.00000 0.00000 0.00000",
+   "scale": "1.00000 1.00000 1.00000",
+   "visible": true
+  },
+  {
+   "id": 3,
+   "name": "square-1",
+   "particle": "particles/square-1.json",
+   "origin": "-0.24870 0.00000 9.00000",
+   "angles": "0.00000 0.00000 0.00000",
+   "scale": "1.00000 1.00000 1.00000",
+   "visible": true
+  },
+  {
+   "id": 4,
+   "name": "square-1.5",
+   "particle": "particles/square-1.5.json",
+   "origin": "-0.12435 0.00000 8.50000",
+   "angles": "0.00000 0.00000 0.00000",
+   "scale": "1.00000 1.00000 1.00000",
+   "visible": true
+  },
+  {
+   "id": 5,
+   "name": "square-2",
+   "particle": "particles/square-2.json",
+   "origin": "0.16580 0.00000 8.00000",
+   "angles": "0.00000 0.00000 0.00000",
+   "scale": "1.00000 1.00000 1.00000",
+   "visible": true
+  },
+  {
+   "id": 6,
+   "name": "square-3",
+   "particle": "particles/square-3.json",
+   "origin": "0.74609 0.00000 7.00000",
+   "angles": "0.00000 0.00000 0.00000",
+   "scale": "1.00000 1.00000 1.00000",
+   "visible": true
+  },
+  {
+   "id": 7,
+   "name": "square-5",
+   "particle": "particles/square-5.json",
+   "origin": "2.07248 0.00000 5.00000",
+   "angles": "0.00000 0.00000 0.00000",
+   "scale": "1.00000 1.00000 1.00000",
+   "visible": true
+  },
+  {
+   "id": 8,
+   "name": "square-8",
+   "particle": "particles/square-8.json",
+   "origin": "4.64235 0.00000 2.00000",
+   "angles": "0.00000 0.00000 0.00000",
+   "scale": "1.00000 1.00000 1.00000",
+   "visible": true
+  }
+ ],
+ "version": 3
+}
