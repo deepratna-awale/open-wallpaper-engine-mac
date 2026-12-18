@@ -377,7 +377,10 @@ final class ParticleMaterialRenderTests: XCTestCase {
                                                      baseTexture: .image(NSImage()), spriteSheet: nil)
         let plan = emulated(built)
         XCTAssertEqual(plan.stages.first?.variant.combos["TEX1FORMAT"], 8)
-        let normal = try rg88Texture([128, 255])
+        // `DecompressNormalWithMask` reads an RG88 map's x from green (`.gr`) before build 27318331
+        // and from red (`common_normal.h`'s `.rg`) since: the texel holds x = 1, y = 0 either way.
+        let xFromGreen = try BuiltinShader.fragmentText("genericparticle").contains("normal.xy = normal.gr * 2.0 - 1.0")
+        let normal = try rg88Texture(xFromGreen ? [128, 255] : [255, 128])
         let columns = Self.scene { x, _ in x < 128 ? [255, 0, 0, 255] : [0, 255, 0, 255] }
         let pixels = try render(plan, particles: [particle(at: SIMD2(64, 128), size: 100)], scene: columns,
                                 assetTexture: { _, _ in normal })
