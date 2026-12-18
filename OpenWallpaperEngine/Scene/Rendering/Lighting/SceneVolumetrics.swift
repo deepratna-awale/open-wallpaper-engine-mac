@@ -13,7 +13,10 @@ import simd
 ///    `_rt_volumetricsLightBuffer`, which the first light of a run clears to (0, 0, 0, 1).
 ///
 /// Then, below quality 3, `volumetrics_blur_h` and `_v` blur the light buffer through
-/// `_rt_volumetricsLightBufferB`, and `volumetrics_combine` adds it to the frame.
+/// `_rt_volumetricsLightBufferB`; at ultra `volumetrics_blur_depthaware` blurs it into
+/// `_rt_volumetricsLightBufferB`, weighing each texel by `_rt_volumetricsBack`'s depth; and
+/// `volumetrics_combine` lays the blurred buffer over the frame (build 27318331: translucent, an
+/// upscale that follows the depth from quality 2; earlier builds added it).
 ///
 /// **Where it runs.** WE draws a light's volume at the light's place in the object list and
 /// combines a run of consecutive lights when the next object that isn't a light draws, or at the
@@ -133,8 +136,8 @@ final class SceneVolumetrics: SceneFrameStage {
                               targets: targets, clear: index == 0, context: context, pipelines: pipelines) else { return }
             drawn.append((light.id, volume.cameraInside))
         }
-        guard finish(plan, lightBuffer: targets.lightBuffer, lightBufferB: targets.lightBufferB, into: context.scene,
-                     frame: context.frame, commandBuffer: context.commandBuffer) else { return }
+        guard finish(plan, lightBuffer: targets.lightBuffer, lightBufferB: targets.lightBufferB, back: back,
+                     into: context.scene, frame: context.frame, commandBuffer: context.commandBuffer) else { return }
         lastRecord = Record(lights: drawn, quality: plan.quality, lightBuffer: targets.lightBuffer)
     }
 
@@ -241,27 +244,35 @@ final class SceneVolumetrics: SceneFrameStage {
 
     // MARK: - Finishing
 
-    /// WE's finish (0x140198d00): below quality 3 the light buffer is blurred across and then
-    /// down through `lightBufferB`, and `volumetrics_combine` adds it to `scene`. False while a
+    /// WE's finish (0x14018db50): below quality 3 the light buffer is blurred across and then
+    /// down through `lightBufferB`; at ultra the depth-aware blur writes `lightBufferB`, which the
+    /// combine then reads (0x14018dcdd); `volumetrics_combine` draws the result over `scene`.
+    /// `back` is `_rt_volumetricsBack`, the depth-aware passes' `g_Texture1`. False while a
     /// pipeline isn't ready.
     @discardableResult
-    func finish(_ plan: SceneVolumetricsPlan, lightBuffer: MTLTexture, lightBufferB: MTLTexture?, into scene: MTLTexture,
-                frame: BuiltinFrameContext, commandBuffer: MTLCommandBuffer) -> Bool {
+    func finish(_ plan: SceneVolumetricsPlan, lightBuffer: MTLTexture, lightBufferB: MTLTexture?, back: MTLTexture,
+                into scene: MTLTexture, frame: BuiltinFrameContext, commandBuffer: MTLCommandBuffer) -> Bool {
         guard let pipelines else { return false }
+        var combined = lightBuffer
         if let blurH = plan.blurH, let blurV = plan.blurV, let lightBufferB {
             guard quad(blurH, from: lightBuffer, into: lightBufferB, load: false, frame: frame,
                        commandBuffer: commandBuffer, pipelines: pipelines),
                   quad(blurV, from: lightBufferB, into: lightBuffer, load: false, frame: frame,
                        commandBuffer: commandBuffer, pipelines: pipelines) else { return false }
+        } else if let blur = plan.blurDepthAware, let lightBufferB {
+            guard quad(blur, from: lightBuffer, depth: back, into: lightBufferB, load: false, frame: frame,
+                       commandBuffer: commandBuffer, pipelines: pipelines) else { return false }
+            combined = lightBufferB
         }
-        return quad(plan.combine, from: lightBuffer, into: scene, load: true, frame: frame,
+        return quad(plan.combine, from: combined, depth: back, into: scene, load: true, frame: frame,
                     commandBuffer: commandBuffer, pipelines: pipelines)
     }
 
-    /// One full-target pass of `pass` reading `source` as `g_Texture0`.
-    private func quad(_ pass: SceneVolumetricsPass, from source: MTLTexture, into target: MTLTexture, load: Bool,
-                      frame: BuiltinFrameContext, commandBuffer: MTLCommandBuffer,
-                      pipelines: SceneVolumetricsPipelines) -> Bool {
+    /// One full-target pass of `pass` reading `source` as `g_Texture0` and `depth`, when given,
+    /// as `g_Texture1`.
+    private func quad(_ pass: SceneVolumetricsPass, from source: MTLTexture, depth: MTLTexture? = nil,
+                      into target: MTLTexture, load: Bool, frame: BuiltinFrameContext,
+                      commandBuffer: MTLCommandBuffer, pipelines: SceneVolumetricsPipelines) -> Bool {
         guard let pipeline = pipelines.pipeline(pass, color: target.pixelFormat, raster: .everything) else { return false }
         let descriptor = MTLRenderPassDescriptor()
         descriptor.colorAttachments[0].texture = target
@@ -279,6 +290,10 @@ final class SceneVolumetrics: SceneFrameStage {
         encoder.setVertexBuffer(pipelines.zeroAttributes, offset: 0, index: EffectGraphRenderer.zeroBuffer)
         encoder.setFragmentTexture(source, index: 0)
         encoder.setFragmentSamplerState(pipelines.linearClamp, index: 0)
+        if let depth {
+            encoder.setFragmentTexture(depth, index: 1)
+            encoder.setFragmentSamplerState(pipelines.nearestClamp, index: 1)
+        }
         encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
         encoder.endEncoding()
         return true
@@ -294,6 +309,11 @@ final class SceneVolumetrics: SceneFrameStage {
 
     // MARK: - Targets
 
+    /// The second light buffer: the blurs' target.
+    static func usesLightBufferB(quality: Int) -> Bool {
+        SceneVolumetricsPlan.blurs(quality: quality) || SceneVolumetricsPlan.blursDepthAware(quality: quality)
+    }
+
     /// WE's targets for a scene of `scene`'s size (0x140196d63…0x140196f31): the light buffers and
     /// `_rt_volumetricsSingle` at 1/4 from quality 3, else 1/8, and the second light buffer only
     /// where it blurs. Made again when the size, format or quality changes.
@@ -302,7 +322,7 @@ final class SceneVolumetrics: SceneFrameStage {
         let divisor = SceneVolumetricsPlan.divisor(quality: quality)
         let format = SceneVolumetricsPipelines.lightBufferFormat(scene: scene.pixelFormat)
         if let targets, targets.sceneSize == size, targets.divisor == divisor, targets.format == format,
-           (targets.lightBufferB != nil) == SceneVolumetricsPlan.blurs(quality: quality) {
+           (targets.lightBufferB != nil) == Self.usesLightBufferB(quality: quality) {
             return targets
         }
         let width = max(1, scene.width / divisor), height = max(1, scene.height / divisor)
@@ -315,7 +335,7 @@ final class SceneVolumetrics: SceneFrameStage {
             texture?.label = label
             return texture
         }
-        let blurs = SceneVolumetricsPlan.blurs(quality: quality)
+        let blurs = Self.usesLightBufferB(quality: quality)
         guard let lightBuffer = make(format, [.renderTarget, .shaderRead], "_rt_volumetricsLightBuffer"),
               let singleDepth = make(.depth32Float, [.renderTarget, .shaderRead], "_rt_volumetricsSingle depth"),
               let single = make(.r32Float, [.shaderRead, .shaderWrite], "_rt_volumetricsSingle") else {

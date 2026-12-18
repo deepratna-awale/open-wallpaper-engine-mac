@@ -133,7 +133,7 @@ enum BuiltinUniforms {
         "g_EyePosition", "g_ViewUp", "g_ViewRight",
         "g_ViewForward", "g_TextureReductionScale",
         "g_FogDistanceColor", "g_FogDistanceParams", "g_FogHeightColor", "g_FogHeightParams",
-        "g_HDRParams",
+        "g_HDRParams", "g_DepthLinearizeParams", "g_DepthLinearizeParamsPerspective",
     ]
 
     static func isBuiltin(_ name: String) -> Bool {
@@ -153,7 +153,7 @@ enum BuiltinUniforms {
         case color4, color, alpha, userAlpha, brightness
         case lightAmbientColor, lightSkylightColor, eyePosition, viewUp, viewRight, viewForward
         case textureReductionScale, fogDistanceColor, fogDistanceParams, fogHeightColor, fogHeightParams
-        case hdrParams
+        case hdrParams, depthLinearizeParams
         /// A `LightingV1` array (`SceneFrameLighting.uniformComponents`) and its components per element.
         case lighting(name: String, perElement: Int)
         case texture(slot: Int, suffix: String)
@@ -168,7 +168,7 @@ enum BuiltinUniforms {
                  .modelViewMatrix, .modelViewMatrixInverse, .viewMatrix, .viewProjection, .altViewProjection,
                  .viewProjectionInverse, .effectTextureProjection, .effectTextureProjectionInverse,
                  .normalModelMatrix, .altNormalModelMatrix, .layerModelMatrix, .eyePosition, .viewUp, .viewRight,
-                 .viewForward:
+                 .viewForward, .depthLinearizeParams:
                 return true
             default:
                 return false
@@ -216,6 +216,9 @@ enum BuiltinUniforms {
             "g_FogDistanceColor": .fogDistanceColor, "g_FogDistanceParams": .fogDistanceParams,
             "g_FogHeightColor": .fogHeightColor, "g_FogHeightParams": .fogHeightParams,
             "g_HDRParams": .hdrParams,
+            // No shipped shader reads the perspective one (`common_depth.h` declares both); it gets the
+            // scene camera's too.
+            "g_DepthLinearizeParams": .depthLinearizeParams, "g_DepthLinearizeParamsPerspective": .depthLinearizeParams,
         ]
     }
 
@@ -268,6 +271,7 @@ enum BuiltinUniforms {
         case .brightness: return [pass.brightness]
         case .lightAmbientColor: return flat(frame.lighting.ambient)
         case .lightSkylightColor: return flat(frame.lighting.skylight)
+        case .depthLinearizeParams: return flat(depthLinearizeParams(projection: frame.camera.projection))
         case .eyePosition: return flat(frame.eyePosition)
         case .viewUp: return flat(frame.viewUp)
         case .viewRight: return flat(frame.viewRight)
@@ -340,6 +344,16 @@ enum BuiltinUniforms {
             return flat(1 / info.allocatedSize) + flat(info.allocatedSize)
         default: return [0]
         }
+    }
+
+    /// `g_DepthLinearizeParams` (build 27318331's `common_depth.h`): `LinearizeSceneDepth(d)` is
+    /// `(d·z + w) / (d·x + y)`, the distance in front of the camera of a clip depth `d`, as WE's
+    /// depth textures hold it (`_rt_volumetricsBack`, `SceneVolumetrics`): `d = (p22·v + p23) /
+    /// (p32·v + p33)` for the view depth `v = −distance`, solved for the distance. Reversed depth
+    /// comes with the matrix.
+    static func depthLinearizeParams(projection p: simd_float4x4) -> SIMD4<Float> {
+        let p22 = p.columns.2.z, p23 = p.columns.3.z, p32 = p.columns.2.w, p33 = p.columns.3.w
+        return SIMD4(p32, -p22, p33, -p23)
     }
 
     /// `g_AudioSpectrum{16,32,64}{Left,Right}` → (bands, isRight).

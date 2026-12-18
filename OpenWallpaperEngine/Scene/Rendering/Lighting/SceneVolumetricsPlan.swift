@@ -20,8 +20,9 @@ struct SceneVolumetricsPass {
 ///   `volumetrics_fullscreen` compiled with WE's combos (0x140198124…0x140198489): `COOKIE` for a
 ///   cookie light, `SHADOW` for a shadow caster while shadows are on, `QUALITY` the volumetrics
 ///   setting, and a point light's `POINTLIGHT` and `LIGHTS_SHADOW_MAPPING_QUALITY`.
-/// - The scene gets `volumetrics_combine`, and below quality 3 `volumetrics_blur_h`/`_v`
-///   (0x140196eea…0x140196f52).
+/// - The scene gets `volumetrics_combine`, with `DEPTHAWARE` from quality 2, and below quality 3
+///   `volumetrics_blur_h`/`_v`, at ultra `volumetrics_blur_depthaware` (build 27318331,
+///   0x14018c2a4…0x14018c3cd; earlier builds blurred below 3 only and had no depth-aware passes).
 ///
 /// There is no plan while the setting is disabled or no light casts volumetrics.
 struct SceneVolumetricsPlan {
@@ -44,18 +45,25 @@ struct SceneVolumetricsPlan {
     let skipped: [(id: String, reason: String)]
     let blurH: SceneVolumetricsPass?
     let blurV: SceneVolumetricsPass?
+    /// The ultra blur, which reads `_rt_volumetricsBack` too; nil before build 27318331's assets.
+    var blurDepthAware: SceneVolumetricsPass? = nil
     let combine: SceneVolumetricsPass
 
-    /// WE blurs the light buffer below quality 3, and renders it at 1/8 of the frame there, 1/4
-    /// from quality 3 up (0x140196d79…0x140196d88).
+    /// WE blurs the light buffer across and down below quality 3, and through the depth-aware
+    /// blur at ultra (0x14018c0bb…0x14018c0cb, 0x14018c2b2), and renders it at 1/8 of the frame
+    /// below 3, 1/4 from 3 up (0x14018c148).
     static func blurs(quality: Int) -> Bool { quality < 3 }
+    static func blursDepthAware(quality: Int) -> Bool { quality == 4 }
     static func divisor(quality: Int) -> Int { quality >= 3 ? 4 : 8 }
+    /// `volumetrics_combine`'s `DEPTHAWARE`: from quality 2 (0x14018c329).
+    static func combineCombos(quality: Int) -> [String: Int] { ["DEPTHAWARE": quality >= 2 ? 1 : 0] }
 
     static let backMaterial = "materials/util/volumetrics_back.json"
     static let frontMaterial = "materials/util/volumetrics_front.json"
     static let fullscreenMaterial = "materials/util/volumetrics_fullscreen.json"
     static let blurHMaterial = "materials/util/volumetrics_blur_h.json"
     static let blurVMaterial = "materials/util/volumetrics_blur_v.json"
+    static let blurDepthAwareMaterial = "materials/util/volumetrics_blur_depthaware.json"
     static let combineMaterial = "materials/util/volumetrics_combine.json"
 
     enum BuildError: Error, CustomStringConvertible {
@@ -128,10 +136,15 @@ struct SceneVolumetricsPlan {
                                  cookie: cookie))
         }
         let blurs = Self.blurs(quality: quality)
-        return SceneVolumetricsPlan(quality: quality, lights: planned, skipped: skipped,
-                                    blurH: blurs ? try resolver.pass(blurHMaterial) : nil,
-                                    blurV: blurs ? try resolver.pass(blurVMaterial) : nil,
-                                    combine: try resolver.pass(combineMaterial))
+        var plan = SceneVolumetricsPlan(quality: quality, lights: planned, skipped: skipped,
+                                        blurH: blurs ? try resolver.pass(blurHMaterial) : nil,
+                                        blurV: blurs ? try resolver.pass(blurVMaterial) : nil,
+                                        combine: try resolver.pass(combineMaterial, combos: combineCombos(quality: quality)))
+        // Older asset builds don't have the depth-aware blur; WE's own build always does.
+        if Self.blursDepthAware(quality: quality), builder.readFile(blurDepthAwareMaterial) != nil {
+            plan.blurDepthAware = try resolver.pass(blurDepthAwareMaterial)
+        }
+        return plan
     }
 
     /// A cookie light's texture: the one it names, else WE's default (0x14025d19f…0x14025d1cd
