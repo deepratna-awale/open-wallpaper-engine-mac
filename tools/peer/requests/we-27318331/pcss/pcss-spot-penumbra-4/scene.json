@@ -1,0 +1,68 @@
+{
+ "camera": {
+  "eye": "0.00000 9.00000 13.00000",
+  "center": "0.00000 0.50000 0.00000",
+  "up": "0.00000 1.00000 0.00000"
+ },
+ "general": {
+  "ambientcolor": "0.20000 0.20000 0.20000",
+  "skylightcolor": "0.20000 0.20000 0.20000",
+  "clearcolor": "0.50000 0.60000 0.70000",
+  "clearenabled": true,
+  "bloom": false,
+  "hdr": false,
+  "camerafade": false,
+  "cameraparallax": false,
+  "camerashake": false,
+  "camerapreview": true,
+  "fov": 50.0,
+  "nearz": 0.1,
+  "farz": 1000.0,
+  "zoom": 1.0,
+  "orthogonalprojection": null,
+  "lightconfig": {
+   "spot": 1,
+   "spotshadow": 1,
+   "directional": 1,
+   "directionalshadow": 1
+  }
+ },
+ "objects": [
+  {
+   "id": 1,
+   "name": "ground",
+   "model": "models/pcss/ground.mdl",
+   "origin": "0.00000 0.00000 0.00000",
+   "angles": "0.00000 0.00000 0.00000",
+   "scale": "1.00000 1.00000 1.00000",
+   "visible": true
+  },
+  {
+   "id": 2,
+   "name": "cube",
+   "model": "models/pcss/cube.mdl",
+   "origin": "0.00000 1.00000 0.00000",
+   "angles": "0.00000 0.50000 0.00000",
+   "scale": "1.00000 1.00000 1.00000",
+   "visible": true
+  },
+  {
+   "id": 3,
+   "name": "light",
+   "castshadow": true,
+   "color": "1.00000 1.00000 1.00000",
+   "exponent": 2.0,
+   "penumbra": 4.0,
+   "lightsourcesize": 0.5,
+   "parallaxDepth": "0.00000 0.00000",
+   "light": "lspot",
+   "origin": "-2.00000 7.00000 0.00000",
+   "angles": "0.00000 0.00000 -1.57080",
+   "innercone": 30.0,
+   "outercone": 40.0,
+   "radius": 25.0,
+   "intensity": 6.0
+  }
+ ],
+ "version": 3
+}
