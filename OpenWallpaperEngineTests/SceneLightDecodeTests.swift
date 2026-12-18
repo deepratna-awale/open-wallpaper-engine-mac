@@ -48,6 +48,7 @@ final class SceneLightDecodeTests: XCTestCase {
         XCTAssertFalse(tube.castShadow)
         XCTAssertEqual(tube.density, 2)
         XCTAssertEqual(tube.volumetricsExponent, 1)
+        XCTAssertEqual(tube.volumetricsScattering, 0.8, accuracy: 1e-6)
     }
 
     func testSpotFields() throws {
@@ -106,6 +107,7 @@ final class SceneLightDecodeTests: XCTestCase {
         XCTAssertFalse(bare.castShadow || bare.useCookie || bare.castVolumetrics)
         XCTAssertEqual(bare.density, 2)
         XCTAssertEqual(bare.volumetricsExponent, 1)
+        XCTAssertEqual(bare.volumetricsScattering, 0.5)
         assertEqual(bare.cascadeDistances, SIMD3(3, 10, 100))
         XCTAssertEqual(bare.lightSourceSize, 0)
     }

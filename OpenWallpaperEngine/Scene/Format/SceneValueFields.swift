@@ -59,7 +59,7 @@ enum SceneAnimationLayerValueField: String, CaseIterable {
 /// (0x14025da80). The raw forms are kept in `WESceneLight.values`.
 enum SceneLightValueField: String, CaseIterable {
     case color, intensity, radius, exponent, innercone, outercone, controlpoint
-    case castshadow, usecookie, castvolumetrics, density, volumetricsexponent
+    case castshadow, usecookie, castvolumetrics, density, volumetricsexponent, volumetricsscattering
     case cascadedistance0, cascadedistance1, cascadedistance2, lightsourcesize
 }
 

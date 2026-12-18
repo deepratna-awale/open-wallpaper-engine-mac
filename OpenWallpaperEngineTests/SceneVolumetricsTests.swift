@@ -228,7 +228,7 @@ final class SceneVolumetricsTests: XCTestCase {
         XCTAssertEqual(volume.renderVars[1], SIMD4(118.8, cos(20 * .pi / 180), cos(30 * .pi / 180), 3))
         XCTAssertEqual(volume.renderVars[2], SIMD4(100, 50, -20, 2))
         XCTAssertEqual(volume.renderVars[3], SIMD4(1, 0, 0, 0), "the light's local +X")
-        XCTAssertEqual(volume.renderVars[4], SIMD4(1, 0.8, 0.6, 1.5), "the colour without the intensity")
+        XCTAssertEqual(volume.renderVars[4], SIMD4(0.5, 0.4, 0.3, 1.5), "the colour without the intensity, times the default scattering")
         // Down the light's +X: the axis projects to the clip centre, reversed like every WE
         // projection: 1 (orthographic near) at depth 1, the radius at 0.
         func clip(_ distance: Float) -> SIMD3<Float> {

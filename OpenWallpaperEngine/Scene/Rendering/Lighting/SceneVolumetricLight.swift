@@ -28,7 +28,8 @@ struct SceneVolumetricLight: Equatable {
         let position = SIMD3(world.columns.3.x, world.columns.3.y, world.columns.3.z)
         let forward = SIMD3(world.columns.0.x, world.columns.0.y, world.columns.0.z)
         let color = light.color
-        // 0x140198716…0x1401987f5. The shadow transform (+0x310) and a point's projection info
+        // 0x140198716…0x1401987f5; build 27428392 (0x14028ed23…0x14028ee08) scales the colour by
+        // `volumetricsscattering`. The shadow transform (+0x310) and a point's projection info
         // (+0x320) are the frame's shadow maps' (`SceneShadowFrame`), which `SceneVolumetrics` sets.
         var var3 = SIMD4<Float>.zero
         if light.kind == .point {
@@ -48,7 +49,7 @@ struct SceneVolumetricLight: Equatable {
             SIMD4(light.radius * 0.99, cos(light.innerCone * .pi / 180), cos(light.outerCone * .pi / 180), light.intensity),
             SIMD4(position, light.density),
             var3,
-            SIMD4(color, light.volumetricsExponent),
+            SIMD4(color * light.volumetricsScattering, light.volumetricsExponent),
         ]
         cameraInside = Self.cameraInside(shape: shape, light: light, position: position, forward: forward,
                                          lightProjection: lightProjection, camera: camera)
