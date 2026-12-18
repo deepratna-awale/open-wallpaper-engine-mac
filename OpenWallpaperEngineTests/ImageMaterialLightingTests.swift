@@ -75,10 +75,9 @@ final class ImageMaterialLightingTests: XCTestCase {
         XCTAssertEqual(combos["ROUGHNESS_MAP"], 1, "flag bit 21")
         XCTAssertNotEqual(combos["REFLECTION_MAP"], 1, "bit 22 is clear")
         XCTAssertNotEqual(combos["EMISSIVE_MAP"], 1, "bit 23 is clear")
-        // The builder sets `TEX1FORMAT` 8 (RG88) for the normal map. genericimage4 reads it only
-        // where its normal map sets the format combo (build 27318331); before, it isn't part of
-        // the variant (LF8).
-        XCTAssertEqual(combos["TEX1FORMAT"], try BuiltinShader.setsFormatCombo("g_Texture1", in: "genericimage4") ? 8 : nil)
+        // The builder sets `TEX1FORMAT` 8 (RG88) for the normal map. Build 27318331's genericimage4
+        // reads it (`common_normal.h`); before, it isn't part of the variant (LF8).
+        XCTAssertEqual(combos["TEX1FORMAT"], try BuiltinShader.expected("TEX1FORMAT", 8, in: "genericimage4"))
     }
 
     func testComponentCombosNeedTheirFlagBit() {

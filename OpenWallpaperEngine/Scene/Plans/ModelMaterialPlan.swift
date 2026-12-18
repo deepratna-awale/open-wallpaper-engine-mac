@@ -156,8 +156,7 @@ struct ModelMaterialPlanBuilder {
         let formats = ImageMaterialPlanBuilder.formatCombos(
             vertex.samplers + fragment.samplers,
             headers: images.formatHeaders(vertex.samplers + fragment.samplers, listed: headers, materialPath: materialPath))
-        // A pass blending alpha-to-coverage gets `ALPHATOCOVERAGE` (0x140154bc1, 0x1401564a4), an
-        // additive one `ADDITIVE` (0x140154c5a).
+        // A pass's blending picks its combos (`ImageMaterialPlanBuilder.blendingCombos`).
         let coverage = ImageMaterialPlanBuilder.blendingCombos(blending: materialPass.blending)
         let combos = sceneEngineCombos.applied(to: ShaderVariantTranslator.resolveCombos(
             vertex: vertex, fragment: fragment, overrides: [materialPass.combos, coverage, mesh.combos, formats],
@@ -270,7 +269,7 @@ struct ModelMaterialPlanBuilder {
             inherited[declaration.name] = source.combos[declaration.name] ?? 0
         }
         let alphaToCoverage = source.pass.blending?.lowercased() == "alphatocoverage"
-        let coverage = alphaToCoverage ? ["ALPHATOCOVERAGE": 1] : [:]
+        let coverage = alphaToCoverage ? ImageMaterialPlanBuilder.alphaToCoverageCombos : [:]
         let listed = source.textures
         let combos = sceneEngineCombos.applied(to: ShaderVariantTranslator.resolveCombos(
             vertex: vertex, fragment: fragment, overrides: [inherited, coverage], boundTextureSlots: Set(listed.keys)))

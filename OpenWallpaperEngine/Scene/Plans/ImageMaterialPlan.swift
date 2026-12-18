@@ -164,7 +164,7 @@ struct ImageMaterialPlanBuilder {
     /// binds the mask's texture to `g_Texture1`.
     func buildPuppetClippingMask(puppet: ImagePuppetCombos, alphaToCoverage: Bool) throws -> ImageMaterialPlan? {
         try build(materialPath: Self.clippingMaskMaterial, colorBlendMode: nil, clampUVs: nil, listsItsImage: false,
-                  prelit: false, puppet: puppet, extraCombos: alphaToCoverage ? ["ALPHATOCOVERAGE": 1] : [:],
+                  prelit: false, puppet: puppet, extraCombos: alphaToCoverage ? Self.alphaToCoverageCombos : [:],
                   engineSlots: [ImagePuppetCombos.clippingMaskTextureSlot])
     }
 
@@ -199,17 +199,24 @@ struct ImageMaterialPlanBuilder {
 
     static let blendCompositeMaterial = "materials/util/effectpassthrough_4.json"
 
-    /// The combos WE's material pass loader sets from the pass's blending, whatever the object:
-    /// `ALPHATOCOVERAGE` = 1 for alpha-to-coverage (blend byte 3, 0x140154bc1) and `ADDITIVE` = 1
-    /// for additive (blend byte 2, 0x140154c5a). Only the lit shaders' fog reads `ADDITIVE`
-    /// (`generic4`, `chroma4`, `fur4`, `foliage4`: the fog fades the alpha too).
+    /// The combos WE's material pass loader sets from the pass's blending, whatever the object.
+    /// Build 27318331's shaders read `NATIVEBLENDPREP` (`wallpaper64.exe` 0x1401f7773): 1 for
+    /// additive (blend byte 2; the lit shaders' fog goes to black), 2 for alpha-to-coverage
+    /// (byte 3; the alpha is sharpened and, in GLSL, cut out at 0.5). Older builds' shaders read
+    /// `ADDITIVE` (0x140154c5a) and `ALPHATOCOVERAGE` (0x140154bc1) instead; a combo a shader
+    /// doesn't name stays out of its variant, so both are set. (The blend modes OWE doesn't draw,
+    /// screen to modulated additive, take 3 or 4 in WE.)
     static func blendingCombos(blending: String?) -> [String: Int] {
         switch blending?.lowercased() {
-        case "alphatocoverage": ["ALPHATOCOVERAGE": 1]
-        case "additive": ["ADDITIVE": 1]
+        case "alphatocoverage": alphaToCoverageCombos
+        case "additive": ["ADDITIVE": 1, "NATIVEBLENDPREP": 1]
         default: [:]
         }
     }
+
+    /// Alpha-to-coverage's combos, for a material pass and for what WE derives from one (the
+    /// shadow caster, a puppet's clipping mask).
+    static let alphaToCoverageCombos = ["ALPHATOCOVERAGE": 1, "NATIVEBLENDPREP": 2]
 
     private func build(materialPath: String, colorBlendMode: Int?, clampUVs: Bool?,
                        listsItsImage: Bool, prelit: Bool, puppet: ImagePuppetCombos? = nil,

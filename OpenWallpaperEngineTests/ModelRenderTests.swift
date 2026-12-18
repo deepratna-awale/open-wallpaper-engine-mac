@@ -413,7 +413,8 @@ final class ModelRenderTests: XCTestCase {
                                             mesh: ModelMeshCombos(mesh: mesh, bones: 0, morphTargets: false))
         guard case .fbo(let name)? = composite.pass.textures[0] else { return XCTFail("g_Texture0") }
         XCTAssertEqual(name, "_rt_imageLayerComposite_12_a")
-        XCTAssertEqual(composite.pass.variant?.combos["ALPHATOCOVERAGE"], try BuiltinShader.reads("ALPHATOCOVERAGE", in: "generic4") ? 1 : nil)
+        XCTAssertEqual(composite.pass.variant?.combos["ALPHATOCOVERAGE"], try BuiltinShader.expected("ALPHATOCOVERAGE", 1, in: "generic4"))
+        XCTAssertEqual(composite.pass.variant?.combos["NATIVEBLENDPREP"], try BuiltinShader.expected("NATIVEBLENDPREP", 2, in: "generic4"))
         XCTAssertTrue(composite.isOpaque && composite.alphaToCoverage)
         let unreflecting = try materials.build(materialPath: "materials/reflection.json",
                                                mesh: ModelMeshCombos(mesh: mesh, bones: 0, morphTargets: false))
@@ -426,9 +427,10 @@ final class ModelRenderTests: XCTestCase {
     func testAdditiveBlendingSetsItsCombo() throws {
         let additive = try materials.build(materialPath: "materials/additive.json",
                                            mesh: ModelMeshCombos(mesh: Self.cube(), bones: 0, morphTargets: false))
-        XCTAssertEqual(additive.pass.variant?.combos["ADDITIVE"], try BuiltinShader.reads("ADDITIVE", in: "generic4") ? 1 : nil)
-        XCTAssertEqual(ImageMaterialPlanBuilder.blendingCombos(blending: "additive"), ["ADDITIVE": 1])
-        XCTAssertEqual(ImageMaterialPlanBuilder.blendingCombos(blending: "AlphaToCoverage"), ["ALPHATOCOVERAGE": 1])
+        XCTAssertEqual(additive.pass.variant?.combos["ADDITIVE"], try BuiltinShader.expected("ADDITIVE", 1, in: "generic4"))
+        XCTAssertEqual(additive.pass.variant?.combos["NATIVEBLENDPREP"], try BuiltinShader.expected("NATIVEBLENDPREP", 1, in: "generic4"))
+        XCTAssertEqual(ImageMaterialPlanBuilder.blendingCombos(blending: "additive"), ["ADDITIVE": 1, "NATIVEBLENDPREP": 1])
+        XCTAssertEqual(ImageMaterialPlanBuilder.blendingCombos(blending: "AlphaToCoverage"), ["ALPHATOCOVERAGE": 1, "NATIVEBLENDPREP": 2])
         XCTAssertEqual(ImageMaterialPlanBuilder.blendingCombos(blending: "translucent"), [:])
         XCTAssertEqual(ImageMaterialPlanBuilder.blendingCombos(blending: nil), [:])
     }
