@@ -86,8 +86,8 @@ final class SceneLightCookieTests: XCTestCase {
                                                              bones: 0, morphTargets: false))
         let variant = try XCTUnwrap(plan.pass.variant)
         XCTAssertEqual(variant.combos["LIGHTS_COOKIE"], 1)
-        guard case .fbo(SceneLightCookie.name)? = plan.pass.textures[7] else {
-            return XCTFail("g_Texture7: \(String(describing: plan.pass.textures[7]))")
-        }
+        // g_Texture7 before SHADERVERSION 70, g_TextureLightCookie after: found by name either way.
+        XCTAssertTrue(plan.pass.textures.values.contains { if case .fbo(SceneLightCookie.name) = $0 { true } else { false } },
+                      "the light cookie: \(plan.pass.textures)")
     }
 }

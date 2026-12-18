@@ -105,6 +105,10 @@ enum ShaderPrelude {
 
     private static let common = [
         "#define GLSL 1",
+        // WE's shader version, defined for every shader (`wallpaper64.exe`, build 27318331): from
+        // 70 on, `common_pbr_2.h` reads the shadow atlas and light cookie through the uniforms the
+        // engine binds by name (`EngineBoundSampler`), not through a shader's own slots.
+        "#define SHADERVERSION 82",
         "#define highp",
         "#define mediump",
         "#define lowp",

@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **Wallpaper Engine's latest built-in assets work.** With the assets of Wallpaper Engine's December build (27318331), particles, lit models and images, shadows, volumetric lights and the fluid simulation effect failed to build their shaders, so particles fell back to a plain sprite and lit layers lost their lighting. Headers a shader includes inside an `#if` now keep that condition, as in Wallpaper Engine, and the new loop hint, shadow lookups, shadow casters, morph textures and particle near fade are handled. Older asset builds keep working. ([#721](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/721))
+- **Lit layers keep their shadows and light cookies with the December assets.** Wallpaper Engine's build 27318331 compiles every shader as shader version 82, under which its lighting header reads the shadow atlas and the light cookie by name instead of through numbered texture slots. Open Wallpaper Engine now does the same, so lit images, models, particles and effects such as the fluid simulation find both textures again. ([#726](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/726))
 
 ### Changed
 
