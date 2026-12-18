@@ -4,7 +4,10 @@ extension SceneEngineCombos {
     /// Shadow maps are drawn: the shadows setting is on and the (folded) budget has a shadowed
     /// light (docs/models-plan.md §2.10), so opaque model materials get their shadow variant.
     var castsShadows: Bool {
-        guard shadowQuality > 0, let budget = lightBudget else { return false }
+        guard shadowQuality > 0 else { return false }
+        // Any point or spot light may cast one: their counts are no longer the budget's.
+        if clusteredLighting { return true }
+        guard let budget = lightBudget else { return false }
         return budget.spotShadowCookie + budget.spotShadow + budget.directionalShadow + budget.pointShadow != 0
     }
 
@@ -18,7 +21,9 @@ extension SceneEngineCombos {
     /// - `SCENE_ORTHO` = 1 on every material while the scene is orthographic (render flag 0x400).
     func lightingCombos(for material: [String: Int]) -> [String: Int] {
         var combos: [String: Int] = [:]
-        if let lighting = material["LIGHTING"], lighting != 0 {
+        if let lighting = material["LIGHTING"], lighting != 0, clusteredLighting {
+            combos.merge(clusteredLightingCombos(for: material)) { _, engine in engine }
+        } else if let lighting = material["LIGHTING"], lighting != 0 {
             let budget = lightBudget ?? WELightConfig()
             combos["LIGHTS_POINT"] = budget.point
             combos["LIGHTS_SPOT"] = budget.spot
@@ -39,5 +44,16 @@ extension SceneEngineCombos {
         }
         if sceneOrtho { combos["SCENE_ORTHO"] = 1 }
         return combos
+    }
+
+    /// Build 27318331's (0x1401c7a8f…0x1401c7e3f): the directional counts, and the shadow quality
+    /// whether or not a light casts a shadow, unless the material's `RECEIVESHADOWS` is set to 0.
+    /// The other lights are no longer combos (`LightingV1Clustered`).
+    private func clusteredLightingCombos(for material: [String: Int]) -> [String: Int] {
+        let budget = lightBudget ?? WELightConfig()
+        let receivesShadows = material["RECEIVESHADOWS"].map { $0 != 0 } ?? true
+        return ["LIGHTS_DIRECTIONAL": budget.directional,
+                "LIGHTS_DIRECTIONAL_SHADOW": receivesShadows ? budget.directionalShadow : 0,
+                "LIGHTS_SHADOW_MAPPING_QUALITY": receivesShadows ? shadowQuality : 0]
     }
 }

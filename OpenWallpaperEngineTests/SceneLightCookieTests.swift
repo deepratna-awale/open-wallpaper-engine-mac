@@ -68,8 +68,9 @@ final class SceneLightCookieTests: XCTestCase {
         XCTAssertNil(SceneFrameLighting.frame(content, input: input).cookie)
     }
 
-    /// `generic4` under a cookie budget (`LIGHTS_COOKIE`) reads `_alias_lightCookie` as
-    /// `g_Texture7`, which the renderer binds per frame.
+    /// `generic4` with a cookie light reads `_alias_lightCookie`, which the renderer binds per
+    /// frame: as `g_Texture7` under the per-type budget's `LIGHTS_COOKIE`, as
+    /// `g_TextureLightCookie` from `SHADERVERSION` 70.
     func testGeneric4BindsTheAliasUnderLightsCookie() throws {
         _ = try Fixtures.assets()
         let cache = FileManager.default.temporaryDirectory.appending(path: "owe-cookie-\(UUID().uuidString)")
@@ -85,7 +86,7 @@ final class SceneLightCookieTests: XCTestCase {
                                                                            vertexData: Data(), indexData: Data()),
                                                              bones: 0, morphTargets: false))
         let variant = try XCTUnwrap(plan.pass.variant)
-        XCTAssertEqual(variant.combos["LIGHTS_COOKIE"], 1)
+        XCTAssertEqual(variant.combos["LIGHTS_COOKIE"], materials.sceneEngineCombos.clusteredLighting ? nil : 1)
         // g_Texture7 before SHADERVERSION 70, g_TextureLightCookie after: found by name either way.
         XCTAssertTrue(plan.pass.textures.values.contains { if case .fbo(SceneLightCookie.name) = $0 { true } else { false } },
                       "the light cookie: \(plan.pass.textures)")

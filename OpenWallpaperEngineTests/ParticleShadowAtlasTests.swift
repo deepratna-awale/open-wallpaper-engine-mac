@@ -32,7 +32,7 @@ final class ParticleShadowAtlasTests: XCTestCase {
                                       flags: 0, baseTexture: .image(NSImage()), spriteSheet: nil)
         let stages = built.stages.filter { $0.geometry == .emulated(vertexCount: 6) }
         let stage = try XCTUnwrap(stages.first)
-        XCTAssertEqual(stage.variant.combos["LIGHTS_SHADOW_MAPPING"], 1)
+        XCTAssertEqual(stage.variant.combos["LIGHTS_SHADOW_MAPPING_QUALITY"], 4)
         // g_Texture4 before SHADERVERSION 70, g_TextureShadowAtlas after: found by name either way.
         XCTAssertTrue(stage.textures.values.contains { if case .fbo(SceneShadowAtlas.name) = $0 { true } else { false } },
                       "the frame's shadow atlas: \(stage.textures)")

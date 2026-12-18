@@ -171,6 +171,7 @@ final class SceneLightPackerTests: XCTestCase {
     /// With shadows off, the budget is folded and a shadowed cookie spot packs as a cookie spot.
     func testShadowsOffFoldTheBudget() {
         var content = SceneLightingContent()
+        content.settings.clustered = false // the per-type packer, whatever assets are installed
         content.settings.lightConfig = WELightConfig(spot: 2, spotShadow: 1, spotShadowCookie: 1)
         content.lights = [
             SceneLightObject(id: "1", authored: WESceneLight(kind: .spot), light: light(.spot, intensity: 1, shadow: true)),
@@ -206,6 +207,7 @@ final class SceneLightPackerTests: XCTestCase {
 
         // The frame path doesn't cap them either: all 256 are placed, 15 packed.
         var content = SceneLightingContent()
+        content.settings.clustered = false // the per-type packer, whatever assets are installed
         content.settings.lightConfig = WELightConfig(point: 15)
         content.lights = depths.enumerated().map { index, z in
             SceneLightObject(id: "\(index)", authored: WESceneLight(kind: .point),
@@ -251,6 +253,7 @@ final class SceneLightPackerTests: XCTestCase {
     /// Without `lightconfig` WE packs no new-style light (0x140190cab); the legacy slots still fill.
     func testNoLightConfigPacksNoLightingV1Light() {
         var content = SceneLightingContent()
+        content.settings.clustered = false // the per-type packer, whatever assets are installed
         content.lights = [SceneLightObject(id: "1", authored: WESceneLight(kind: .point), light: light(.point, intensity: 3))]
         let arrays = SceneFrameLighting.frame(content, input: frameInput(locals: ["1": .identity])).arrays
         XCTAssertEqual(Set(arrays.keys), ["g_LightsColorRadius", "g_LightsPosition", "g_LightsColorPremultiplied"])
@@ -260,6 +263,7 @@ final class SceneLightPackerTests: XCTestCase {
     /// A parented light follows its parent's live transform; its own depth stays.
     func testFrameLightingFollowsTheParent() {
         var content = SceneLightingContent()
+        content.settings.clustered = false // the per-type packer, whatever assets are installed
         content.settings.lightConfig = WELightConfig(point: 1)
         content.lights = [SceneLightObject(id: "7", authored: WESceneLight(kind: .point), light: light(.point, exponent: 4),
                                            depth: SceneLightDepth(originZ: 250))]
@@ -346,8 +350,9 @@ final class SceneLightPackerTests: XCTestCase {
 
     private func frameLighting(objects: [WESceneObject], general: WESceneGeneral) -> SceneFrameLighting {
         let context = NoPropertiesContext()
-        let content = SceneLightingContent(settings: SceneLightingSettings(general, in: context),
-                                           lights: SceneContentLoader.lights(in: objects, context: context))
+        var settings = SceneLightingSettings(general, in: context)
+        settings.clustered = false // the per-type packer, whatever assets are installed
+        let content = SceneLightingContent(settings: settings, lights: SceneContentLoader.lights(in: objects, context: context))
         let locals = Dictionary(uniqueKeysWithValues: objects.compactMap { object in
             object.id.map { (String($0), SceneLocalTransform(object: object)) }
         })

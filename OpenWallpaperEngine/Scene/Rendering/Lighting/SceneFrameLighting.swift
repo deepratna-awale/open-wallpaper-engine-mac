@@ -142,19 +142,23 @@ struct SceneFrameLighting: Equatable {
         }
         lighting.objects = objects
         lighting.arrays = SceneLightPacker.legacy(lights)
-        if let config = content.settings.lightConfig {
-            let budget = input.shadows ? config : config.withShadowsDisabled
-            let context = SceneLightPacker.ShadowContext(
-                quality: input.shadows ? input.shadowQuality : 0, reduced: input.reducedShadowMaps, eye: input.eyePosition, forward: input.viewForward,
-                orthographic: input.orthographic, atlasExtent: input.shadowAtlasExtent)
-            let packed = SceneLightPacker.lightingV1(lights, budget: budget, shadows: input.shadows,
-                                                     viewForward: input.viewForward, shadowContext: context)
+        // The per-type packer needs a `lightconfig` (0x140190cab); build 27318331's list doesn't.
+        if content.settings.clustered || content.settings.lightConfig != nil {
+            let config = content.settings.lightConfig ?? WELightConfig()
+            let packed = SceneLightPacker.frame(lights, budget: input.shadows ? config : config.withShadowsDisabled,
+                                                shadows: input.shadows, viewForward: input.viewForward,
+                                                shadowContext: shadowContext(input), clustered: content.settings.clustered)
             lighting.arrays.merge(packed.arrays) { _, new in new }
             lighting.shadows = packed.shadows
-            lighting.cookie = SceneLightPacker.cookieLight(lights, budget: budget, viewForward: input.viewForward)
-                .flatMap { content.cookies[$0] }
+            lighting.cookie = packed.cookie.flatMap { content.cookies[$0] }
         }
         return lighting
+    }
+
+    private static func shadowContext(_ input: SceneFrameLightingInput) -> SceneLightPacker.ShadowContext {
+        SceneLightPacker.ShadowContext(quality: input.shadows ? input.shadowQuality : 0, reduced: input.reducedShadowMaps,
+                                       eye: input.eyePosition, forward: input.viewForward,
+                                       orthographic: input.orthographic, atlasExtent: input.shadowAtlasExtent)
     }
 
     /// A light's world matrix: its parents' transform, then its own `origin`, `angles` and
@@ -192,6 +196,7 @@ struct SceneFrameLighting: Equatable {
 
     /// Every uniform the frame lighting provides, with its floats per element.
     static let uniformComponents: [String: Int] = SceneLightPacker.lightingV1Components
+        .merging(SceneLightPacker.clusteredComponents) { a, _ in a }
         .merging(SceneLightPacker.legacyComponents) { a, _ in a }
 
     /// The scene-wide colours and every light array: they change from frame to frame.

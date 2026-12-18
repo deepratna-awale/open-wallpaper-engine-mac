@@ -252,25 +252,39 @@ struct SceneMorphUniforms: Equatable {
         boneRules = rules
     }
 
-    /// Writes the members the layout has: the offsets as raw 32-bit integers, the rest as floats.
+    /// Writes the members the layout has: the offsets and count as raw 32-bit integers, the rest
+    /// as floats. From `SHADERVERSION` 70 (`base/morph_vertex_v1.h`) the count and the position
+    /// scale are uniforms of their own, `g_MorphTargetCount` and `g_MorphPositionScale`, and the
+    /// arrays start at the first target.
     func write(into bytes: inout [UInt8], layout: UniformLayout) {
+        let separateCount = layout.members["g_MorphTargetCount"] != nil
+        if let member = layout.members["g_MorphTargetCount"] {
+            Self.write([offsets[0]], member: member, into: &bytes)
+        }
+        if let member = layout.members["g_MorphPositionScale"] {
+            UniformWriter.write([weights[0]], member: member, into: &bytes)
+        }
         if let member = layout.members["g_MorphOffsets"] {
-            for (index, value) in offsets.prefix(member.count).enumerated() {
-                let at = member.offset + index * max(member.arrayStride, 4)
-                guard at >= 0, at + 4 <= bytes.count else { break }
-                withUnsafeBytes(of: value.littleEndian) { raw in
-                    for (byte, element) in raw.enumerated() { bytes[at + byte] = element }
-                }
-            }
+            Self.write(separateCount ? Array(offsets.dropFirst()) : offsets, member: member, into: &bytes)
         }
         if let member = layout.members["g_MorphWeights"] {
-            UniformWriter.write(weights, member: member, into: &bytes)
+            UniformWriter.write(separateCount ? Array(weights.dropFirst()) : weights, member: member, into: &bytes)
         }
         if let boneTransforms, let member = layout.members["g_MorphBoneTransform"] {
             UniformWriter.write(boneTransforms, member: member, into: &bytes)
         }
         if let boneRules, let member = layout.members["g_MorphBoneRules"] {
             UniformWriter.write(boneRules, member: member, into: &bytes)
+        }
+    }
+
+    private static func write(_ values: [UInt32], member: UniformMember, into bytes: inout [UInt8]) {
+        for (index, value) in values.prefix(member.count).enumerated() {
+            let at = member.offset + index * max(member.arrayStride, 4)
+            guard at >= 0, at + 4 <= bytes.count else { break }
+            withUnsafeBytes(of: value.littleEndian) { raw in
+                for (byte, element) in raw.enumerated() { bytes[at + byte] = element }
+            }
         }
     }
 }

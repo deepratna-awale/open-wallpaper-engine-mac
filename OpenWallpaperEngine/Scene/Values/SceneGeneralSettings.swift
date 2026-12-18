@@ -83,6 +83,10 @@ struct SceneLightingSettings: Equatable {
     /// The light budget; nil packs no new-style light.
     var lightConfig: WELightConfig?
     var fog = SceneFogSettings()
+    /// The assets' lighting is build 27318331's (`LightingV1Require.Headers.clustered`): every
+    /// point, spot and tube light goes into one list (`SceneLightPacker.clustered`) and the
+    /// engine sets only the directional light combos.
+    var clustered = LightingV1Require.Headers.installed == .clustered
 
     init() {}
 
