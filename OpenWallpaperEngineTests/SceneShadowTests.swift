@@ -397,7 +397,9 @@ final class SceneShadowTests: XCTestCase {
         // Alpha-to-coverage: the caster discards by the albedo's alpha, read from the material's slot 0.
         let coverage = try XCTUnwrap(try models.build(materialPath: "materials/lit_coverage.json",
                                                       mesh: ModelMeshCombos(mesh: mesh, bones: 0, morphTargets: false)).shadowCaster)
-        XCTAssertEqual(coverage.pass.variant?.combos["ALPHATOCOVERAGE"], 1)
+        XCTAssertEqual(coverage.pass.variant?.combos["ALPHATOCOVERAGE"], try BuiltinShader.expected("ALPHATOCOVERAGE", 1, in: "shadowcaster"))
+        XCTAssertEqual(coverage.pass.variant?.combos["NATIVEBLENDPREP"], try BuiltinShader.expected("NATIVEBLENDPREP", 2, in: "shadowcaster"))
+        XCTAssertTrue(coverage.pass.variant?.fragmentMSL.contains("discard_fragment") ?? false, "the caster cuts out")
         XCTAssertEqual(coverage.blending, "alphatocoverage")
         guard case .asset? = coverage.pass.textures[0] else { return XCTFail("the albedo") }
         // Translucent materials don't cast.

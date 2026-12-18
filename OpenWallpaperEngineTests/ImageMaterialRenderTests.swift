@@ -374,12 +374,10 @@ final class ImageMaterialRenderTests: XCTestCase {
     /// (0x140154bc1), images as models; the pipeline takes coverage from alpha and doesn't blend.
     func testAlphaToCoverageBlendingSetsItsCombo() throws {
         let plan = try XCTUnwrap(try builder.build(materialPath: "materials/coverage.json", colorBlendMode: nil))
-        let sharpens = try BuiltinShader.reads("ALPHATOCOVERAGE", in: "genericimage4")
-        XCTAssertEqual(plan.pass.variant?.combos["ALPHATOCOVERAGE"], sharpens ? 1 : nil)
+        XCTAssertEqual(plan.pass.variant?.combos["ALPHATOCOVERAGE"], try BuiltinShader.expected("ALPHATOCOVERAGE", 1, in: "genericimage4"))
+        XCTAssertEqual(plan.pass.variant?.combos["NATIVEBLENDPREP"], try BuiltinShader.expected("NATIVEBLENDPREP", 2, in: "genericimage4"))
         XCTAssertEqual(plan.pass.blending, "alphatocoverage")
-        if sharpens {
-            XCTAssertTrue(plan.pass.variant?.fragmentMSL.contains("fwidth") ?? false, "the shader's coverage sharpening")
-        }
+        XCTAssertTrue(plan.pass.variant?.fragmentMSL.contains("fwidth") ?? false, "the shader's coverage sharpening")
         let normal = try XCTUnwrap(try builder.build(materialPath: "materials/depthcull.json", colorBlendMode: nil))
         XCTAssertEqual(normal.pass.variant?.combos["ALPHATOCOVERAGE"] ?? 0, 0)
         let texture = try Self.solidTexture(device: device, color: [255, 0, 0, 255])

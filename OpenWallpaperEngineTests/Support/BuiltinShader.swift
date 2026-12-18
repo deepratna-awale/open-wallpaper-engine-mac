@@ -16,8 +16,8 @@ enum BuiltinShader {
         return [stages.vertex.text, stages.fragment.text].contains { $0.range(of: "\\b\(combo)\\b", options: .regularExpression) != nil }
     }
 
-    /// Whether `shader`'s fragment sampler `name` sets its texture's format combo (`formatcombo`).
-    static func setsFormatCombo(_ name: String, in shader: String) throws -> Bool {
-        try load(shader).fragment.uniforms.first { $0.name == name }?.annotation["formatcombo"] as? Bool ?? false
+    /// `value` where `shader` names `combo`, else nil: what a variant built from it holds.
+    static func expected(_ combo: String, _ value: Int, in shader: String) throws -> Int? {
+        try reads(combo, in: shader) ? value : nil
     }
 }
