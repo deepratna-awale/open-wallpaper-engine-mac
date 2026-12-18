@@ -123,6 +123,8 @@ enum ShaderPrelude {
         "#define CASTF(x) (float(x))",
         "#define CASTI(x) (int(x))",
         "#define CASTU(x) (uint(x))",
+        // A loop hint (`volumetricsfront.frag`): `[loop]` in WE's HLSL prelude, nothing in GLSL.
+        "#define HINT_LOOP",
         // WE's macros for passing a texture to a function (`ApplyReflection`, `ApplyMorphPosition`;
         // `wallpaper64.exe` 0x140487eec…0x140487fe6): a texture and its sampler state in HLSL, the
         // combined sampler here.

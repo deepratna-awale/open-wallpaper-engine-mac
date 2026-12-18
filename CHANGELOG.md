@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Wallpaper Engine's latest built-in assets work.** With the assets of Wallpaper Engine's December build (27318331), particles, lit models and images, shadows, volumetric lights and the fluid simulation effect failed to build their shaders, so particles fell back to a plain sprite and lit layers lost their lighting. Headers a shader includes inside an `#if` now keep that condition, as in Wallpaper Engine, the new loop hint and shadow lookups are handled, and older asset builds keep working. ([#721](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/721))
+
 ### Changed
 
 - **Scenes use far less memory while they play.** A scene's files are now mapped from disk instead of copied into memory, so macOS can drop and reload them as it needs. A scene made of loose files (Elaina day/night) went from 835 MB to 380–450 MB, and a library on an external drive no longer keeps each playing scene's whole `scene.pkg` in memory. ([#709](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/709))

@@ -62,6 +62,38 @@ final class LightingV1RequireTests: XCTestCase {
         XCTAssertTrue(source.contains("\tconst uint p1 = 2u;\n\tconst uint p2 = 3u;\n\tconst uint p3 = 4u;\n"))
     }
 
+    /// Build 27318331's headers take the soft-shadow lookups' arguments: zeros where only
+    /// `SHADOW_PCSS_ENABLED` reads them, a point light's projection scale from its cube faces'
+    /// field of view, and the directional lookup picks one cascade's transform and fades out at
+    /// the last cascade's edge.
+    func testSoftShadowHeadersGetWEsNewCalls() {
+        let combos = ["LIGHTING": 1, "LIGHTS_SHADOW_MAPPING_QUALITY": 3, "LIGHTS_POINT": 1, "LIGHTS_POINT_SHADOW": 1,
+                      "LIGHTS_SPOT": 1, "LIGHTS_SPOT_SHADOW": 1, "LIGHTS_DIRECTIONAL": 1, "LIGHTS_DIRECTIONAL_SHADOW": 1]
+        let source = LightingV1Require.source(combos: combos, headers: .softShadows)
+        let scale = SceneCamera.perspective(fovDegrees: 92, aspect: 1, near: 1, far: 2).columns.0.x
+        XCTAssertEqual(scale, 1 / tan(46 * .pi / 180), accuracy: 1e-6)
+        XCTAssertTrue(source.contains("CalculateProjectedCoordsPoint(worldPos, g_LPoint_Origin[i].xyz, CAST2(\(String(format: "%.9g", scale))), "), source)
+        XCTAssertTrue(source.contains("PerformPointShadowMapping(projectedCoords, g_LFeature_ShadowPointProjectionTransform[i], g_LFeature_ShadowPointProjection[i], 0.0, CAST2(0.0), CAST3(0.0), CAST3(0.0));"), source)
+        XCTAssertTrue(source.contains("PerformShadowMapping(projectedCoords, g_LFeature_ShadowProjectionTransform[i], CAST4(0.0), 0.0, CAST2(0.0), CAST3(0.0), CAST3(0.0));"), source)
+        XCTAssertTrue(source.contains("\tvec4 uvTransforms = g_LFeature_ShadowProjectionTransform[projectionIndex];\n"), source)
+        XCTAssertTrue(source.contains("PerformDirectionalShadowMapping(projectedCoords1.xyz, uvTransforms, CAST4(0.0), CAST2(0.0), CAST3(0.0), CAST3(0.0))"), source)
+        XCTAssertTrue(source.contains("CalculateLastShadowCascadeFade(projectedCoords3.xy)"), source)
+        XCTAssertFalse(source.contains("mix(g_LFeature_ShadowProjectionTransform"), source)
+        // Unshadowed lights and the declarations are the same for either header.
+        let unshadowed = ["LIGHTING": 1, "LIGHTS_POINT": 2, "LIGHTS_SPOT": 1, "LIGHTS_TUBE": 1, "LIGHTS_DIRECTIONAL": 1]
+        XCTAssertEqual(LightingV1Require.source(combos: unshadowed, headers: .softShadows), LightingV1Require.source(combos: unshadowed))
+    }
+
+    /// The calls follow the inlined headers: the original ones keep the original calls.
+    func testTheHeadersPickTheCalls() {
+        XCTAssertEqual(LightingV1Require.Headers(text: "float PerformShadowMapping(vec3 projectedCoords, vec4 atlasTransform)\n"), .original)
+        XCTAssertEqual(LightingV1Require.Headers(text: "float PerformDirectionalShadowMapping(vec3 projectedCoords, vec4 atlasTransform, vec4 shadowParams"), .softShadows)
+        let combos = ["LIGHTING": 1, "LIGHTS_SPOT": 1, "LIGHTS_SPOT_SHADOW": 1]
+        let text = "float PerformDirectionalShadowMapping(vec3 c) { return 1.0; }\n#require LightingV1\n"
+        XCTAssertEqual(ShaderSourceLoader.expandRequires(in: text, combos: combos),
+                       "float PerformDirectionalShadowMapping(vec3 c) { return 1.0; }\n" + LightingV1Require.source(combos: combos, headers: .softShadows) + "\n")
+    }
+
     // MARK: - The source text
 
     func testRequireIsExpandedPerVariant() {

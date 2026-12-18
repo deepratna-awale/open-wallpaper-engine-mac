@@ -190,33 +190,52 @@ struct ShaderSourceLoader {
     /// Includes are inlined once each, after the last top-level `attribute`/`varying`/`uniform`/
     /// `struct` before `main` and outside any `#if` (linux-wallpaperengine's rule): WE headers use
     /// the stage's declarations, and shaders with two `main`s wrapped in `#if` get them up front.
+    /// A header included inside `#if` blocks keeps their condition, as it would where it stands:
+    /// `common_softblending.h` uses `SOFTBLEND_DEPTH_SAMPLER`, which the shader defines only under
+    /// `#if SOFTBLENDING`. A header included under different conditions is unconditional.
     static func inlineIncludes(in text: String, path: String,
                                resolve: (String) throws -> String) throws -> String {
-        var seen = Set<String>()
         // Dependencies first: a header's own includes are emitted before the header itself, and
-        // sibling includes keep their order.
-        var bodies: [String] = []
-        func collect(_ source: String) throws -> String {
-            var result = source
-            let matches = includePattern.matches(in: source, range: NSRange(source.startIndex..., in: source))
-            for match in matches {
-                let name = String(source[Range(match.range(at: 1), in: source)!])
-                guard seen.insert(name).inserted else { continue }
+        // sibling includes keep their order. A nil condition is unconditional.
+        var bodies: [(name: String, body: String)] = []
+        var conditions: [String: String?] = [:]
+        var children: [String: [String]] = [:]
+        func makeUnconditional(_ name: String) {
+            conditions[name] = .some(nil)
+            children[name, default: []].forEach(makeUnconditional)
+        }
+        func collect(_ source: String, owner: String?, condition parent: String?) throws -> String {
+            var lines = source.components(separatedBy: "\n")
+            var stack = PreprocessorConditionStack()
+            for index in lines.indices {
+                let line = lines[index]
+                stack.read(line)
+                guard let match = includePattern.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)) else { continue }
+                let name = String(line[Range(match.range(at: 1), in: line)!])
+                lines[index] = "// (included) #include \"\(name)\""
+                let condition = [parent, stack.condition].compactMap { $0 }.joined(separator: " && ")
+                let own: String? = condition.isEmpty ? nil : condition
+                if let stored = conditions[name] {
+                    if stored != own { makeUnconditional(name) }
+                    continue
+                }
+                conditions[name] = .some(own)
+                if let owner { children[owner, default: []].append(name) }
                 let body: String
                 do { body = try resolve(name) } catch { throw ShaderSourceError.missingInclude(name, in: path) }
-                bodies.append(try collect(body))
+                bodies.append((name, try collect(body, owner: name, condition: own)))
             }
-            for match in matches.reversed() {
-                let name = String(source[Range(match.range(at: 1), in: source)!])
-                result.replaceSubrange(Range(match.range, in: result)!, with: "// (included) #include \"\(name)\"")
-            }
-            return result
+            return lines.joined(separator: "\n")
         }
-        var main = try collect(text)
+        var main = try collect(text, owner: nil, condition: nil)
         main = dropUnmatchedEndifs(in: commentUnknownRequires(in: main, path: path), path: path)
         guard !bodies.isEmpty else { return main }
-        let blob = "\n" + bodies.joined(separator: "\n") + "\n"
-        let insertion = includeInsertionOffset(in: main, testedMacros: testedMacros(in: bodies.joined(separator: "\n")))
+        let wrapped = bodies.map { name, body in
+            guard let condition = conditions[name] ?? nil else { return body }
+            return "#if \(condition)\n\(body)\n#endif"
+        }
+        let blob = "\n" + wrapped.joined(separator: "\n") + "\n"
+        let insertion = includeInsertionOffset(in: main, testedMacros: testedMacros(in: bodies.map(\.body).joined(separator: "\n")))
         let index = main.utf16.index(main.utf16.startIndex, offsetBy: insertion)
         main.insert(contentsOf: blob, at: index)
         return main
@@ -330,11 +349,12 @@ struct ShaderSourceLoader {
     }
 
     /// `text` with each `#require LightingV1` replaced by WE's generated source for `combos`, which
-    /// is empty unless `LIGHTING` is on (docs/lighting-plan.md §2.1).
+    /// is empty unless `LIGHTING` is on (docs/lighting-plan.md §2.1), calling the shadow lookups
+    /// the inlined headers define.
     static func expandRequires(in text: String, combos: [String: Int]) -> String {
         let matches = requirePattern.matches(in: text, range: NSRange(text.startIndex..., in: text))
         guard !matches.isEmpty else { return text }
-        let source = LightingV1Require.source(combos: combos)
+        let source = LightingV1Require.source(combos: combos, headers: .init(text: text))
         var result = text
         for match in matches.reversed() where text[Range(match.range(at: 1), in: text)!] == LightingV1Require.name {
             result.replaceSubrange(Range(match.range, in: result)!, with: source)
