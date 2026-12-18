@@ -380,15 +380,16 @@ final class SceneShadowTests: XCTestCase {
             translator: translator, readFile: read([Fixtures.url("ImageMaterials"), ShaderVariantTests.weAssets]),
             loadTexture: { _, _ in nil }, sceneEngineCombos: engine).build(materialPath: "materials/lit.json", colorBlendMode: nil))
         XCTAssertEqual(image.pass.variant?.combos["LIGHTS_SHADOW_MAPPING"], 1)
-        guard case .fbo(SceneShadowAtlas.name)? = image.pass.textures[6] else {
-            return XCTFail("genericimage4's g_Texture6: \(String(describing: image.pass.textures[6]))")
-        }
+        // g_Texture6 before SHADERVERSION 70, g_TextureShadowAtlas after: found by name either way.
+        XCTAssertTrue(image.pass.textures.values.contains { if case .fbo(SceneShadowAtlas.name) = $0 { true } else { false } },
+                      "genericimage4's shadow atlas: \(image.pass.textures)")
         let models = ModelMaterialPlanBuilder(
             translator: translator, readFile: read([Fixtures.url("ModelMaterials"), ShaderVariantTests.weAssets]),
             loadTexture: { _, _ in .image(NSImage(size: NSSize(width: 4, height: 4))) }, sceneEngineCombos: engine)
         let mesh = ModelRenderTests.cube()
         let lit = try models.build(materialPath: "materials/lit.json", mesh: ModelMeshCombos(mesh: mesh, bones: 0, morphTargets: false))
-        guard case .fbo(SceneShadowAtlas.name)? = lit.pass.textures[6] else { return XCTFail("generic4's g_Texture6") }
+        XCTAssertTrue(lit.pass.textures.values.contains { if case .fbo(SceneShadowAtlas.name) = $0 { true } else { false } },
+                      "generic4's shadow atlas: \(lit.pass.textures)")
         let caster = try XCTUnwrap(lit.shadowCaster)
         XCTAssertTrue(caster.materialPath.hasSuffix("(shadow: shadowcaster)"))
         XCTAssertEqual(caster.raster, .engineDefault, "shadowcaster.json's states")

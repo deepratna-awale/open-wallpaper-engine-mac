@@ -54,6 +54,14 @@ struct SceneEffectPassPlan {
     var readsMipMappedFrameBuffer: Bool {
         textures.values.contains { if case .mipMappedFrameBuffer = $0 { return true } else { return false } }
     }
+
+    /// Reads the frame's shadow atlas or light cookie, which change every frame.
+    var readsFrameLighting: Bool {
+        textures.values.contains {
+            if case .fbo(let name) = $0 { return name == SceneShadowAtlas.name || name == SceneLightCookie.name }
+            return false
+        }
+    }
 }
 
 /// One WE effect on one layer, ready for the effect graph executor.
@@ -332,6 +340,8 @@ struct SceneEffectPlanBuilder {
         // The planar reflection (`ScenePlanarReflection`), while the scene has a reflective model;
         // without one WE's lookup misses, as below.
         if name == ScenePlanarReflection.name { return .fbo(name) }
+        // The frame's shadow atlas and the scene's light cookie (`EffectGraphRenderer.Context`).
+        if name == SceneShadowAtlas.name || name == SceneLightCookie.name { return .fbo(name) }
         if name.hasPrefix("_rt_") {
             // A name nothing registered misses the texture manager and loads as a file, which
             // fails over to WE's "error" texture (0x14014d222); here the slot stays unbound.

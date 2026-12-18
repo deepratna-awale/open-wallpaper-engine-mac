@@ -157,7 +157,7 @@ enum EditorPreviewFolder {
         var inputs: [Int: EditorPreviewScene.Input] = [:]
         for source in stages {
             for sampler in source.samplers {
-                guard let slot = sampler.textureSlot, slot > 0, inputs[slot] == nil,
+                guard let slot = sampler.textureSlot, slot > 0, !sampler.isEngineBound, inputs[slot] == nil,
                       let input = EditorPreviewScene.input(mode: sampler.annotation["mode"] as? String, combo: sampler.combo,
                                                            defaultTexture: sampler.defaultTexture,
                                                            hidden: sampler.annotation["hidden"] as? Bool == true)

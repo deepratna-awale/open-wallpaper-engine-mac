@@ -16,6 +16,10 @@ final class EffectGraphRenderer: @unchecked Sendable {
     private let quadTexCoords: MTLBuffer
     private let zeroAttributes: MTLBuffer
     private let clampSampler: MTLSamplerState
+    /// `_rt_shadowAtlas`'s comparison sampler (`SceneShadowAtlas.makeSampler`).
+    private let shadowSampler: MTLSamplerState
+    /// A black texel: `_alias_lightCookie` while no spot packs a cookie.
+    private let zeroTexture: MTLTexture
     /// Asset samplers by the `.tex` flags that pick one (`clampUVs`, `noInterpolation`).
     private let assetSamplers: [UInt32: MTLSamplerState]
     /// Uniform blocks over 4 KB. Render thread only (see `SceneUniformArena`).
@@ -198,8 +202,16 @@ final class EffectGraphRenderer: @unchecked Sendable {
             guard let sampler = Self.makeSampler(device: device, flags: TEXFlags(rawValue: raw)) else { return nil }
             assetSamplers[raw] = sampler
         }
-        guard let clamp = assetSamplers[TEXFlags.clampUVs.rawValue] else { return nil }
+        guard let clamp = assetSamplers[TEXFlags.clampUVs.rawValue],
+              let shadow = SceneShadowAtlas.makeSampler(device: device) else { return nil }
+        let zeroDescriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: 1, height: 1, mipmapped: false)
+        zeroDescriptor.usage = .shaderRead
+        guard let zeroTexel = device.makeTexture(descriptor: zeroDescriptor) else { return nil }
+        zeroTexel.replace(region: MTLRegionMake2D(0, 0, 1, 1), mipmapLevel: 0, withBytes: [UInt8](repeating: 0, count: 4),
+                          bytesPerRow: 4)
+        zeroTexture = zeroTexel
         clampSampler = clamp
+        shadowSampler = shadow
         self.assetSamplers = assetSamplers
     }
 
@@ -279,6 +291,9 @@ final class EffectGraphRenderer: @unchecked Sendable {
         var layerComposite: (String) -> MTLTexture? = { _ in nil }
         /// `_rt_Reflection` this frame (`ScenePlanarReflection`); nil unbinds it.
         var planarReflection: MTLTexture? = nil
+        /// `_rt_shadowAtlas` this frame (`SceneShadowAtlas`), for a lit pass under a shadowed
+        /// budget (fluid simulation's combine); nil unbinds it.
+        var shadowAtlas: MTLTexture? = nil
         /// A system texture's image this frame (`SceneEffectPassPlan.systemTextures`); nil keeps
         /// the slot's authored input.
         var systemTexture: (SceneSystemTexture) -> MTLTexture? = { _ in nil }
@@ -448,6 +463,8 @@ final class EffectGraphRenderer: @unchecked Sendable {
             || effects.contains { $0.passes.contains(where: \.readsMipMappedFrameBuffer) }
             // The artwork changes with the song while the chain's inputs and constants don't.
             || effects.contains { $0.passes.contains { !$0.systemTextures.isEmpty } }
+            // The shadow atlas and the light cookie are redrawn or switched every frame.
+            || effects.contains { $0.passes.contains(where: \.readsFrameLighting) }
         if !readsScene, let cached = state.staticOutput, cached.key.matches(staticKey),
            (state.staticDrawn != nil) == drawsLastPass {
             layersReused += 1
@@ -925,6 +942,17 @@ final class EffectGraphRenderer: @unchecked Sendable {
             switch input {
             case .current: texture = current
             case .previous: texture = previous
+            case .fbo(SceneShadowAtlas.name):
+                texture = context.shadowAtlas
+                sampler = shadowSampler
+            case .fbo(SceneLightCookie.name):
+                // The last packed cookie spot's texture, else the zero texel.
+                if let cookie = context.frame.lighting.cookie, let image = context.assetTexture(cookie.key, cookie.source) {
+                    texture = image
+                    contentSize = cookie.source.contentSize
+                } else {
+                    texture = zeroTexture
+                }
             case .fbo(let name):
                 texture = fbos[name] ?? ModelMaterialPlanBuilder.compositeLayerID(name).flatMap(context.layerComposite)
                     ?? (name == ScenePlanarReflection.name ? context.planarReflection : nil)
