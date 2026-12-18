@@ -640,8 +640,13 @@ final class SceneMorphTargetsTests: XCTestCase {
         }
 
         func writeTextureSize(slot: Int, texture: MTLTexture, layout: UniformLayout, into bytes: inout [UInt8]) throws {
-            let member = try XCTUnwrap(layout.members["g_Texture\(slot)Resolution"], "g_Texture\(slot)Resolution")
             let w = Float(texture.width), h = Float(texture.height)
+            // Build 27318331's morph code reads `…Texel` (1/w, 1/h, w, h); older builds `…Resolution`.
+            if let texel = layout.members["g_Texture\(slot)Texel"] {
+                UniformWriter.write([1 / w, 1 / h, w, h], member: texel, into: &bytes)
+                return
+            }
+            let member = try XCTUnwrap(layout.members["g_Texture\(slot)Resolution"], "g_Texture\(slot)Resolution")
             UniformWriter.write([w, h, w, h], member: member, into: &bytes)
         }
 

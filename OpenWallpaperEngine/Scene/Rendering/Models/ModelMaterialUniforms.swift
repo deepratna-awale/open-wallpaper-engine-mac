@@ -118,6 +118,8 @@ final class ModelMaterialUniforms {
 
     /// Writes an engine value the material doesn't set and the built-ins don't cover (the shadow
     /// variant's `g_ViewportViewProjectionMatrices`); false when the layout has no such member.
+    func has(member name: String) -> Bool { layout?.members[name] != nil }
+
     @discardableResult
     func write(_ components: [Float], member name: String) -> Bool {
         guard let member = layout?.members[name] else { return false }

@@ -204,14 +204,14 @@ final class ShaderVariantTests: XCTestCase {
     /// header's own includes add its condition, and a header included under two conditions
     /// is unconditional.
     func testHeadersIncludedUnderAnIfKeepTheirCondition() throws {
-        let headers = ["soft.h": "#include \"depth.h\"\nfloat Soft() { return texture(SOFT_SAMPLER, vec2(0.0)).r; }",
+        let headers = ["soft.h": "#include \"depth.h\"\nfloat Soft() { return SOFT_SAMPLER; }",
                        "depth.h": "float Depth() { return 1.0; }",
                        "a.h": "float A() { return 1.0; }", "b.h": "float B() { return 1.0; }",
                        "c.h": "float C() { return 1.0; }", "d.h": "float D() { return 1.0; }"]
         let text = """
             #if SOFTBLENDING
-            #define SOFT_SAMPLER g_Texture2
-            uniform sampler2D g_Texture2;
+            #define SOFT_SAMPLER g_Depth
+            uniform float g_Depth;
             #include "soft.h"
             #endif
             #if X == 1 // first
@@ -229,13 +229,13 @@ final class ShaderVariantTests: XCTestCase {
             void main() {}
             """
         let loaded = try ShaderSourceLoader.inlineIncludes(in: text, path: "t.frag") { try XCTUnwrap(headers[$0]) }
-        XCTAssertTrue(loaded.contains("#if (SOFTBLENDING)\nfloat Depth()"), loaded)
-        XCTAssertTrue(loaded.contains("#if (SOFTBLENDING)\n// (included) #include \"depth.h\"\nfloat Soft()"), loaded)
-        XCTAssertTrue(loaded.contains("#if (X == 1)\nfloat A()"), loaded)
-        XCTAssertTrue(loaded.contains("#if !(X == 1) && (Y)\nfloat B()"), loaded)
-        XCTAssertTrue(loaded.contains("#if !(X == 1) && !(Y)\nfloat C()"), loaded)
+        XCTAssertTrue(loaded.contains("#if SOFTBLENDING\nfloat Depth() { return 1.0; }\n#endif"), loaded)
+        XCTAssertTrue(loaded.contains("#if SOFTBLENDING\n// (included) #include \"depth.h\"\nfloat Soft()"), loaded)
+        XCTAssertTrue(loaded.contains("#if X == 1 // first\nfloat A()"), loaded)
+        XCTAssertTrue(loaded.contains("#if X == 1 // first\n#elif Y\nfloat B()"), loaded)
+        XCTAssertTrue(loaded.contains("#if X == 1 // first\n#elif Y\n#else\nfloat C()"), loaded)
         XCTAssertTrue(loaded.contains("\nfloat D()"), loaded)
-        XCTAssertFalse(loaded.contains("#if !(X == 1) && !(Y)\nfloat D()"), loaded)
+        XCTAssertFalse(loaded.contains("#else\nfloat D()"), loaded)
         // The headers still come after the declarations, past the shader's own `#define`.
         let soft = try XCTUnwrap(loaded.range(of: "float Soft()"))
         XCTAssertLessThan(try XCTUnwrap(loaded.range(of: "#define SOFT_SAMPLER")).lowerBound, soft.lowerBound)
@@ -243,6 +243,7 @@ final class ShaderVariantTests: XCTestCase {
 
         // Compiled with SOFTBLENDING off, the header's body is skipped and the undefined macro
         // never read; with it on, it compiles too.
+        // Y and Z stay undefined, as unset combos do.
         for softBlending in [0, 1] {
             let fragment = "#version 450\n#define SOFTBLENDING \(softBlending)\n#define X 1\n"
                 + loaded.replacingOccurrences(of: "void main() {}", with: "layout(location = 0) out vec4 o;\nvoid main() { o = vec4(1.0); }")

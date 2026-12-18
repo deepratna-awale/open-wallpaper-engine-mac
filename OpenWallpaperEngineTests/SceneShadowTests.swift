@@ -318,6 +318,26 @@ final class SceneShadowTests: XCTestCase {
 
     /// Every shipped caster translates with and without skinning and alpha-to-coverage, draws one
     /// instance per view into the viewport its instance picks, and builds a depth-only pipeline.
+    /// A caster without a viewport index draws every view over the whole atlas: each view's
+    /// corners land on its viewport's corners (Metal clip space, after the translated stage
+    /// negates y), and its rectangle is the viewport's pixels.
+    func testPlacedViewsLandOnTheirViewports() {
+        let placed = SceneShadowPass.placedViews([(matrix_identity_float4x4, SIMD4(64, 32, 128, 64))], atlas: SIMD2(512, 256))
+        XCTAssertEqual(placed.rects, [64, 32, 192, 96])
+        let matrix = simd_float4x4(rows: (0..<4).map { row in SIMD4<Float>((0..<4).map { placed.matrices[$0 * 4 + row] }) })
+        let negateY = simd_float4x4(diagonal: SIMD4(1, -1, 1, 1))
+        func ndc(_ x: Float, _ y: Float) -> SIMD2<Float> {
+            let clip: SIMD4<Float> = negateY * (matrix * SIMD4<Float>(x, y, 0.5, 1))
+            return SIMD2(clip.x, clip.y) / clip.w
+        }
+        // Pixel (x, y) is NDC (2x/W − 1, 1 − 2y/H).
+        let topRight = ndc(1, -1), bottomLeft = ndc(-1, 1)
+        XCTAssertEqual(topRight.x, 2 * 192 / 512 - 1, accuracy: 1e-6)
+        XCTAssertEqual(topRight.y, 1 - 2 * 32 / 256, accuracy: 1e-6)
+        XCTAssertEqual(bottomLeft.x, 2 * 64 / 512 - 1, accuracy: 1e-6)
+        XCTAssertEqual(bottomLeft.y, 1 - 2 * 96 / 256, accuracy: 1e-6)
+    }
+
     func testEveryShippedCasterTranslatesAndBuilds() throws {
         _ = try Fixtures.assets()
         let device = try XCTUnwrap(MTLCreateSystemDefaultDevice())
@@ -331,7 +351,9 @@ final class SceneShadowTests: XCTestCase {
                     vertex: vertex, fragment: fragment,
                     overrides: [["SKINNING": skinning, "BONECOUNT": 64, "ALPHATOCOVERAGE": coverage]], boundTextureSlots: [0]))
                 let variant = try translator.variant(vertex: vertex, fragment: fragment, combos: combos)
-                XCTAssertTrue(variant.vertexMSL.contains("viewport_array_index"), "\(shader) \(combos)")
+                // A viewport per view, or (build 27318331's GLSL casters) a rectangle per view.
+                XCTAssertTrue(variant.vertexMSL.contains("viewport_array_index")
+                              || variant.uniforms?.members[SceneShadowPass.shadowRectMember] != nil, "\(shader) \(combos)")
                 XCTAssertTrue(variant.vertexMSL.contains("instance_id"), "\(shader)")
                 XCTAssertNotNil(variant.uniforms?.members["g_ViewportViewProjectionMatrices"], "\(shader)")
                 XCTAssertNoThrow(try device.makeRenderPipelineState(

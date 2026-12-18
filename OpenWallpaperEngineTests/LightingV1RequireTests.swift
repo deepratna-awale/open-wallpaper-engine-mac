@@ -265,7 +265,9 @@ final class LightingV1RequireTests: XCTestCase {
         XCTAssertFalse(text.contains("#require"))
         XCTAssertFalse(text.contains("return color * ambient"))
         XCTAssertTrue(text.contains(LightingV1Require.source(combos: combos)))
-        XCTAssertEqual(fragment.text(combos: ["LIGHTING": 0]).components(separatedBy: "PerformLighting_V1").count, 2,
-                       "only the call, inside #if LIGHTING, is left")
+        // Only the calls, inside #if LIGHTING, are left (build 27318331 has a second, for puppets).
+        let unlit = fragment.text(combos: ["LIGHTING": 0])
+        XCTAssertTrue(unlit.contains("PerformLighting_V1("))
+        XCTAssertFalse(unlit.contains("vec3 PerformLighting_V1("))
     }
 }

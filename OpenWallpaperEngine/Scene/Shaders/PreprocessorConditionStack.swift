@@ -1,41 +1,39 @@
 import Foundation
 
-/// The `#if` blocks enclosing a line of shader source, read line by line, as one preprocessor
-/// expression: what a line inside them needs to be compiled. `#elif` and `#else` branches carry
-/// the negation of the branches before them.
-struct PreprocessorConditionStack {
-    /// Per open block: the conditions of the branches already passed, and the current branch's.
-    private var frames: [(passed: [String], current: String?)] = []
+/// The `#if` blocks enclosing a line of shader source, read line by line. Each open block is kept
+/// as its own directives up to the branch the line is in (`#if A` / `#elif B` / `#else`), so
+/// wrapping text in `opening` … `closing` selects it exactly as the original blocks did, with the
+/// preprocessor's own reading of every condition (an undefined name, `defined`, comments).
+struct PreprocessorConditionStack: Equatable {
+    /// Per open block: its directives, from `#if…` to the current branch's.
+    private(set) var frames: [[String]] = []
 
-    /// The enclosing blocks' condition, or nil outside any.
-    var condition: String? {
-        let terms = frames.flatMap { frame in frame.passed.map { "!(\($0))" } + [frame.current.map { "(\($0))" }].compactMap { $0 } }
-        return terms.isEmpty ? nil : terms.joined(separator: " && ")
+    var isEmpty: Bool { frames.isEmpty }
+
+    /// The directives that open the blocks, with earlier branches left empty.
+    var opening: String { frames.map { $0.joined(separator: "\n") }.joined(separator: "\n") }
+
+    /// One `#endif` per block.
+    var closing: String { Array(repeating: "#endif", count: frames.count).joined(separator: "\n") }
+
+    /// These blocks inside `outer`'s.
+    func nested(in outer: PreprocessorConditionStack) -> PreprocessorConditionStack {
+        var result = outer
+        result.frames += frames
+        return result
     }
 
     mutating func read(_ line: String) {
         let trimmed = line.trimmingCharacters(in: .whitespaces)
         guard trimmed.hasPrefix("#") else { return }
-        let directive = trimmed.dropFirst().trimmingCharacters(in: .whitespaces)
-        let keyword = directive.prefix { $0.isLetter }
-        let argument = Self.stripComment(String(directive.dropFirst(keyword.count))).trimmingCharacters(in: .whitespaces)
+        let keyword = trimmed.dropFirst().trimmingCharacters(in: .whitespaces).prefix { $0.isLetter }
         switch keyword {
-        case "if": frames.append(([], argument))
-        case "ifdef": frames.append(([], "defined(\(argument))"))
-        case "ifndef": frames.append(([], "!defined(\(argument))"))
-        case "elif":
-            guard let last = frames.popLast() else { return }
-            frames.append((last.passed + [last.current].compactMap { $0 }, argument))
-        case "else":
-            guard let last = frames.popLast() else { return }
-            frames.append((last.passed + [last.current].compactMap { $0 }, nil))
+        case "if", "ifdef", "ifndef": frames.append([trimmed])
+        case "elif", "else":
+            guard !frames.isEmpty else { return }
+            frames[frames.count - 1].append(trimmed)
         case "endif": _ = frames.popLast()
         default: return
         }
-    }
-
-    private static func stripComment(_ text: String) -> String {
-        guard let range = text.range(of: "//") else { return text }
-        return String(text[..<range.lowerBound])
     }
 }

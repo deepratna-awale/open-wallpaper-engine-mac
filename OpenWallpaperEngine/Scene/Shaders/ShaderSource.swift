@@ -165,8 +165,11 @@ struct ShaderSourceLoader {
     func load(_ path: String, stage: ShaderStage) throws -> ShaderSource {
         let file = path.hasSuffix(".\(stage.rawValue)") ? path : "\(path).\(stage.rawValue)"
         let text = try read(candidates: [file, "shaders/\(file)"], label: file)
+        // A built-in effect's shaders sit in its own folder (`effects/<name>/shaders/…`), which WE
+        // reads as an asset root: its includes are found there too (`fluidsimulation_cursor.h`).
+        let ownShaders = file.range(of: "/shaders/").map { String(file[..<$0.upperBound]) }
         let expanded = try Self.inlineIncludes(in: text, path: file) { name in
-            try read(candidates: ["shaders/\(name)", name], label: name)
+            try read(candidates: ["shaders/\(name)", name] + (ownShaders.map { ["\($0)\(name)"] } ?? []), label: name)
         }
         if let memo { return memo.source(stage: stage, path: file, text: expanded) }
         return ShaderSource(stage: stage, path: file, text: expanded,
@@ -188,7 +191,8 @@ struct ShaderSourceLoader {
     private static let requirePattern = try! NSRegularExpression(pattern: #"(?m)^[ \t]*#require[ \t]+(\w+)[^\n]*$"#)
 
     /// Includes are inlined once each, after the last top-level `attribute`/`varying`/`uniform`/
-    /// `struct` before `main` and outside any `#if` (linux-wallpaperengine's rule): WE headers use
+    /// `struct` before `main` (or the `#if` block holding it), outside any `#if`
+    /// (linux-wallpaperengine's rule): WE headers use
     /// the stage's declarations, and shaders with two `main`s wrapped in `#if` get them up front.
     /// A header included inside `#if` blocks keeps their condition, as it would where it stands:
     /// `common_softblending.h` uses `SOFTBLEND_DEPTH_SAMPLER`, which the shader defines only under
@@ -196,15 +200,15 @@ struct ShaderSourceLoader {
     static func inlineIncludes(in text: String, path: String,
                                resolve: (String) throws -> String) throws -> String {
         // Dependencies first: a header's own includes are emitted before the header itself, and
-        // sibling includes keep their order. A nil condition is unconditional.
+        // sibling includes keep their order. An empty condition is unconditional.
         var bodies: [(name: String, body: String)] = []
-        var conditions: [String: String?] = [:]
+        var conditions: [String: PreprocessorConditionStack] = [:]
         var children: [String: [String]] = [:]
         func makeUnconditional(_ name: String) {
-            conditions[name] = .some(nil)
+            conditions[name] = PreprocessorConditionStack()
             children[name, default: []].forEach(makeUnconditional)
         }
-        func collect(_ source: String, owner: String?, condition parent: String?) throws -> String {
+        func collect(_ source: String, owner: String?, condition parent: PreprocessorConditionStack) throws -> String {
             var lines = source.components(separatedBy: "\n")
             var stack = PreprocessorConditionStack()
             for index in lines.indices {
@@ -213,13 +217,12 @@ struct ShaderSourceLoader {
                 guard let match = includePattern.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)) else { continue }
                 let name = String(line[Range(match.range(at: 1), in: line)!])
                 lines[index] = "// (included) #include \"\(name)\""
-                let condition = [parent, stack.condition].compactMap { $0 }.joined(separator: " && ")
-                let own: String? = condition.isEmpty ? nil : condition
+                let own = stack.nested(in: parent)
                 if let stored = conditions[name] {
                     if stored != own { makeUnconditional(name) }
                     continue
                 }
-                conditions[name] = .some(own)
+                conditions[name] = own
                 if let owner { children[owner, default: []].append(name) }
                 let body: String
                 do { body = try resolve(name) } catch { throw ShaderSourceError.missingInclude(name, in: path) }
@@ -227,12 +230,12 @@ struct ShaderSourceLoader {
             }
             return lines.joined(separator: "\n")
         }
-        var main = try collect(text, owner: nil, condition: nil)
+        var main = try collect(text, owner: nil, condition: PreprocessorConditionStack())
         main = dropUnmatchedEndifs(in: commentUnknownRequires(in: main, path: path), path: path)
         guard !bodies.isEmpty else { return main }
         let wrapped = bodies.map { name, body in
-            guard let condition = conditions[name] ?? nil else { return body }
-            return "#if \(condition)\n\(body)\n#endif"
+            guard let condition = conditions[name], !condition.isEmpty else { return body }
+            return "\(condition.opening)\n\(body)\n\(condition.closing)"
         }
         let blob = "\n" + wrapped.joined(separator: "\n") + "\n"
         let insertion = includeInsertionOffset(in: main, testedMacros: testedMacros(in: bodies.map(\.body).joined(separator: "\n")))
@@ -244,6 +247,8 @@ struct ShaderSourceLoader {
     private static let ifPattern = NSRegularExpression.shader(#"^#\s*if"#)
     private static let endifPattern = NSRegularExpression.shader(#"^#\s*endif\b"#)
     private static let mainPattern = NSRegularExpression.shader(#"\bvoid\s+main\s*\("#)
+    /// A function definition's first line: `type name(`, no `;` after the parenthesis.
+    private static let functionPattern = NSRegularExpression.shader(#"^[A-Za-z_]\w*\s+[A-Za-z_]\w*\s*\([^;]*$"#)
     private static let declarationPattern = NSRegularExpression.shader(#"^(attribute|varying|uniform|struct)\s"#)
 
     /// WE's compiler ignores an `#endif` that closes nothing; glslang rejects the whole shader.
@@ -291,7 +296,10 @@ struct ShaderSourceLoader {
             if trimmed.hasPrefix("#if") { depth += 1 }
             if trimmed.hasPrefix("#endif") { depth = max(0, depth - 1) }
             let lineEnd = offset + line.utf16.count + 1
-            if mainPattern.matches(trimmed) { break }
+            // Functions (the shader's own, before `main`) and `PerformLighting_V1` call the headers,
+            // so the headers stay ahead of the first of them and of `#require LightingV1`.
+            if mainPattern.matches(trimmed) || trimmed.hasPrefix("#require")
+                || (braces == 0 && functionPattern.matches(trimmed)) { break }
             if !testedMacros.isEmpty, let name = definedMacro(trimmed), testedMacros.contains(name) {
                 pendingDefinition = true
             }
@@ -299,12 +307,13 @@ struct ShaderSourceLoader {
                 insertion = max(insertion, lineEnd)
                 pendingDefinition = false
             }
-            if depth == 0, braces == 0,
-               declarationPattern.matches(trimmed) {
+            // A declaration inside `#if` counts too, at the end of its top-level block: headers
+            // read the shader's conditional uniforms (`fluidsimulation_cursor.h`'s `g_Point0`).
+            if braces == 0, declarationPattern.matches(trimmed) {
                 pending = true
             }
             braces += line.filter { $0 == "{" }.count - line.filter { $0 == "}" }.count
-            if pending, braces <= 0 {
+            if pending, braces <= 0, depth == 0 {
                 insertion = lineEnd
                 pending = false
             }
