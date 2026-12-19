@@ -12,12 +12,14 @@ extension SceneRenderSettings {
         var hdr: Bool
         var shadows: GSLightingQuality
         var volumetrics: GSLightingQuality
+        /// `SHADOW_PCSS_ENABLED` is compiled in (`softShadowsActive`).
+        var softShadows: Bool
         var particleBudget: GSParticleBudget
         var textureReduction: Int
     }
 
     var contentKey: ContentKey {
-        ContentKey(hdr: postProcessing.allowsHDR, shadows: shadows, volumetrics: volumetrics,
+        ContentKey(hdr: postProcessing.allowsHDR, shadows: shadows, volumetrics: volumetrics, softShadows: softShadowsActive,
                    particleBudget: particleBudget, textureReduction: textureReduction)
     }
 }

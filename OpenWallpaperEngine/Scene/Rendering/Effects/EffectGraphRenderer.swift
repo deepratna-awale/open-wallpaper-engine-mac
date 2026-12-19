@@ -18,6 +18,8 @@ final class EffectGraphRenderer: @unchecked Sendable {
     private let clampSampler: MTLSamplerState
     /// `_rt_shadowAtlas`'s comparison sampler (`SceneShadowAtlas.makeSampler`).
     private let shadowSampler: MTLSamplerState
+    /// `g_TextureShadowAtlasRaw`'s plain sampler (`SceneShadowAtlas.makeRawSampler`).
+    private let rawShadowSampler: MTLSamplerState
     /// A black texel: `_alias_lightCookie` while no spot packs a cookie.
     private let zeroTexture: MTLTexture
     /// Asset samplers by the `.tex` flags that pick one (`clampUVs`, `noInterpolation`).
@@ -203,7 +205,8 @@ final class EffectGraphRenderer: @unchecked Sendable {
             assetSamplers[raw] = sampler
         }
         guard let clamp = assetSamplers[TEXFlags.clampUVs.rawValue],
-              let shadow = SceneShadowAtlas.makeSampler(device: device) else { return nil }
+              let shadow = SceneShadowAtlas.makeSampler(device: device),
+              let raw = SceneShadowAtlas.makeRawSampler(device: device) else { return nil }
         let zeroDescriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: 1, height: 1, mipmapped: false)
         zeroDescriptor.usage = .shaderRead
         guard let zeroTexel = device.makeTexture(descriptor: zeroDescriptor) else { return nil }
@@ -212,6 +215,7 @@ final class EffectGraphRenderer: @unchecked Sendable {
         zeroTexture = zeroTexel
         clampSampler = clamp
         shadowSampler = shadow
+        rawShadowSampler = raw
         self.assetSamplers = assetSamplers
     }
 
@@ -944,7 +948,7 @@ final class EffectGraphRenderer: @unchecked Sendable {
             case .previous: texture = previous
             case .fbo(SceneShadowAtlas.name):
                 texture = context.shadowAtlas
-                sampler = shadowSampler
+                sampler = SceneShadowAtlas.readsRaw(slot: slot) ? rawShadowSampler : shadowSampler
             case .fbo(SceneLightCookie.name):
                 // The last packed cookie spot's texture, else the zero texel.
                 if let cookie = context.frame.lighting.cookie, let image = context.assetTexture(cookie.key, cookie.source) {

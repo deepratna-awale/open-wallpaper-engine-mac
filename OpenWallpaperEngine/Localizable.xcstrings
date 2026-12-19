@@ -133805,6 +133805,100 @@
         }
       }
     },
+    "Shadow edges that widen with the distance from what casts them. Needs Shadows at High or Ultra." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حواف ظلال تتسع كلما ابتعدت عمّا يلقيها. تتطلب ضبط الظلال على عالية أو فائقة."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schattenkanten, die mit dem Abstand zum werfenden Objekt breiter werden. Erfordert Schatten auf Hoch oder Ultra."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bordes de sombra que se ensanchan con la distancia a lo que las proyecta. Requiere Sombras en Alta o Ultra."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bords d’ombre qui s’élargissent avec la distance à ce qui les projette. Nécessite les ombres en Élevée ou Ultra."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "छाया के किनारे जो उसे डालने वाली चीज़ से दूरी के साथ चौड़े होते हैं. छायाएँ उच्च या अल्ट्रा पर होनी चाहिए."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bordi delle ombre che si allargano con la distanza da ciò che le proietta. Richiede Ombre su Alta o Ultra."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "影を落とすものから離れるほど影の輪郭が広がります。影が「高」または「ウルトラ」のときに使えます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "그림자를 드리우는 물체에서 멀어질수록 그림자 가장자리가 넓어집니다. 그림자가 높음 또는 울트라여야 합니다."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Krawędzie cieni, które poszerzają się wraz z odległością od obiektu rzucającego cień. Wymaga cieni na poziomie Wysoka lub Ultra."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bordas de sombra que se alargam com a distância do que as projeta. Requer Sombras em Alta ou Ultra."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Края теней расширяются по мере удаления от объекта, который их отбрасывает. Нужны тени на уровне «Высокое» или «Ультра»."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gölgeyi oluşturan nesneden uzaklaştıkça genişleyen gölge kenarları. Gölgelerin Yüksek veya Ultra olmasını gerektirir."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Краї тіней розширюються з відстанню від того, що їх відкидає. Потрібні тіні на рівні «Висока» або «Ультра»."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "阴影边缘随与投影物体的距离而变宽。需要将阴影设为“高”或“超高”。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "陰影邊緣隨與投影物體的距離而變寬。需要將陰影設為「高」或「超高」。"
+          }
+        }
+      }
+    },
     "Shadows" : {
       "localizations" : {
         "ar" : {
@@ -140128,6 +140222,100 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "透過對每個像素取樣 2、4 或 8 次（MSAA）來平滑場景中的鋸齒邊緣。取樣越多，使用的 GPU 時間和記憶體越多；預設為「無」。"
+          }
+        }
+      }
+    },
+    "Soft shadows (PCSS)" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ظلال ناعمة (PCSS)"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weiche Schatten (PCSS)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sombras suaves (PCSS)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ombres douces (PCSS)"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "नरम छायाएँ (PCSS)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ombre morbide (PCSS)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ソフトシャドウ（PCSS）"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "부드러운 그림자(PCSS)"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Miękkie cienie (PCSS)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sombras suaves (PCSS)"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Мягкие тени (PCSS)"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yumuşak gölgeler (PCSS)"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "М’які тіні (PCSS)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "柔和阴影（PCSS）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "柔和陰影（PCSS）"
           }
         }
       }

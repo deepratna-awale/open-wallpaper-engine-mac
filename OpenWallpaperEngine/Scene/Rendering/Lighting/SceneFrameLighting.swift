@@ -82,6 +82,8 @@ struct SceneFrameLightingInput {
     var shadowQuality = 0
     /// "Cheaper shadows" (`SceneShadowAtlas.mapSize`).
     var reducedShadowMaps = false
+    /// Soft shadows (PCSS) are on (`SceneRenderSettings.softShadowsActive`).
+    var softShadows = false
     var orthographic = true
     var shadowAtlasExtent = SIMD2<Int>.zero
     /// The camera shake this frame, in scene units. WE moves the camera's eye and centre by it
@@ -158,7 +160,8 @@ struct SceneFrameLighting: Equatable {
     private static func shadowContext(_ input: SceneFrameLightingInput) -> SceneLightPacker.ShadowContext {
         SceneLightPacker.ShadowContext(quality: input.shadows ? input.shadowQuality : 0, reduced: input.reducedShadowMaps,
                                        eye: input.eyePosition, forward: input.viewForward,
-                                       orthographic: input.orthographic, atlasExtent: input.shadowAtlasExtent)
+                                       orthographic: input.orthographic, atlasExtent: input.shadowAtlasExtent,
+                                       softShadows: input.softShadows)
     }
 
     /// A light's world matrix: its parents' transform, then its own `origin`, `angles` and

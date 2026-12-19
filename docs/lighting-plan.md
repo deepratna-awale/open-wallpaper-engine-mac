@@ -337,6 +337,12 @@ Bloom therefore sees the fully composited frame exactly once.
 - **Directional:** 3 cascades (`0x14025d370`) of (distance, size) = (c0, 4c1), (c1, 4c1), (c2, max(1.5c2, 4c1)), each halved and centred at `eye + forward · distance/2` [L].
 - **`_rt_shadowAtlas`** (`0x1401938d1`): rectangle-packed, grown on demand, sampled with a comparison sampler [?: depth format]. Filtering is 1 tap at quality 1, otherwise 9-tap PCF.
 
+**Soft shadows (PCSS, build 27428392).** The user's `pcss` flag (ctx+0x1df) counts only with shadows at high or ultra (WE greys the option out below):
+- **Combo** (0x1401c7d6c…0x1401c7dee): `SHADOW_PCSS_ENABLED` = 1 on a lit material that receives shadows (`RECEIVESHADOWS` absent or not 0). `common_pbr_2.h` then reads the atlas's depths a second time as `g_TextureShadowAtlasRaw` (here slot 13, no comparison, no filtering).
+- **Penumbra** (0x140178530): a light's `penumbra` (field 0x338, default 1) × 0.7, halved for a point light. It goes into `g_LCluster_Extra.w` (0x140186baf) and each cascade's `g_LFeature_ShadowParams` = (penumbra, cascade depth range / box size, 0, 0) (0x14018934c…0x14018938a, the pairs of `cascadePairs`).
+- **Point faces** (0x14028df45…0x14028e096): with soft shadows the projection's x and y scales shrink to `min(1 − 2(min((s − 2)/4, r) + 1)/s, cot(fov/2))`, s the face side (map ½ wide, ⅓ high), r the penumbra × 12 (high) or 24 (ultra) texels, so the filter stays inside a face.
+- **Spot depth info** (0x14028de72): `g_LCluster_PointProjection` of a spot is its perspective's (P22, P32, P23, P33), without the light's view, which `LinearizeShadowDepth` needs.
+
 ### 2.8 Volumetrics
 
 The disassembly is `volumetrics.asm` (the per-light function `0x140196ce0`, a method of the scene reached through the light's draw, vt+0x50 at `0x14025d300`) and the finish at `0x140198d00`.

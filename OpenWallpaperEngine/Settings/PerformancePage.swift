@@ -257,6 +257,10 @@ struct PerformancePage: SettingsPage {
                 }
                 .changedFromDefault(viewModel.isChanged(\.shadows))
                 .help("Shadows cast by wallpapers' lights. Higher qualities draw larger shadow maps.")
+                Toggle("Soft shadows (PCSS)", isOn: $viewModel.settings.softShadows)
+                    .disabled(viewModel.settings.shadows.level < 3)
+                    .changedFromDefault(viewModel.isChanged(\.softShadows))
+                    .help("Shadow edges that widen with the distance from what casts them. Needs Shadows at High or Ultra.")
                 Picker("Volumetrics", selection: $viewModel.settings.volumetrics) {
                     Text("Disabled").tag(GSLightingQuality.disabled)
                     Text("Low").tag(GSLightingQuality.low)

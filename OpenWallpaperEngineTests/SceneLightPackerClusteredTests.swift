@@ -61,7 +61,8 @@ final class SceneLightPackerClusteredTests: XCTestCase {
         XCTAssertEqual(element(packed.arrays, "g_LCluster_Color", 1), SIMD4(1, 0.5, 0.25, 5))
         // A plain point's cone factor is smoothstep(0, 1, c·0 + 1) = 1 for every direction.
         XCTAssertEqual(element(packed.arrays, "g_LCluster_Direction", 0).w, 0)
-        XCTAssertEqual(element(packed.arrays, "g_LCluster_Extra", 0), SIMD4(1, 0, 0, 0))
+        // `w`: the default penumbra 1, × 0.7, halved for a point.
+        XCTAssertEqual(element(packed.arrays, "g_LCluster_Extra", 0), SIMD4(1, 0, 0, 0.35))
         XCTAssertEqual(packed.arrays["g_LCluster_Origin"]?.count, 4 * LightingV1Clustered.lightCapacity)
         XCTAssertEqual(packed.arrays["g_LCluster_Projection"]?.count, 16 * LightingV1Clustered.projectionCapacity)
     }
@@ -126,6 +127,70 @@ final class SceneLightPackerClusteredTests: XCTestCase {
         XCTAssertEqual(flags.filter { $0 == 5 }.count, 8)
         XCTAssertEqual(flags.filter { $0 == 0 }.count, 2)
         XCTAssertEqual(packed.shadows.maps.count, 8)
+    }
+
+    /// The soft shadows' inputs: each point and spot's penumbra in `Extra.w` (0.7 of the authored
+    /// one, halved for a point), and per cascade of a shadowed directional that penumbra and the
+    /// cascade's depth range over its box (`SceneShadowViews.cascadePairs`).
+    func testSoftShadowPenumbraAndCascadeParams() {
+        var spot = light(.spot, shadow: true)
+        spot.penumbra = 4
+        var point = light(.point)
+        point.penumbra = 4
+        var sun = light(.directional, shadow: true)
+        sun.penumbra = 2
+        sun.cascadeDistances = SIMD3(2, 8, 40)
+        let packed = pack([entry(spot), entry(point), entry(sun)], budget: WELightConfig(directional: 1, directionalShadow: 1))
+        // The list's order is the packer's, not the scene's: find each by its flags.
+        let extras = (0..<2).map { element(packed.arrays, "g_LCluster_Extra", $0) }
+        XCTAssertEqual(extras.first { $0.y == 5 }?.w ?? 0, 2.8, accuracy: 1e-6, "the shadowed spot")
+        XCTAssertEqual(extras.first { $0.y == 0 }?.w ?? 0, 1.4, accuracy: 1e-6, "the plain point")
+        // The spot's projection info turns its map's depth back into the distance from the light,
+        // as `LinearizeShadowDepth` (`common_pbr_2.h`) reads it: |(y − d·w) / (d·z − x)|.
+        let spotIndex = Int(extras.first { $0.y == 5 }?.z ?? -1)
+        let info = element(packed.arrays, "g_LCluster_PointProjection", spotIndex)
+        for distance: Float in [0.5, 1.5, 2.9] {
+            let clip = SceneVolumetricLight.spotPerspective(light: spot, orthographic: false) * SIMD4(0, 0, -distance, 1)
+            let depth = clip.z / clip.w
+            XCTAssertEqual(abs((info.y - depth * info.w) / (depth * info.z - info.x)), distance, accuracy: distance * 1e-4)
+        }
+        // (2, 32), (8, 32), (40, max(60, 32)).
+        for (cascade, ratio) in [(0, Float(16)), (1, 4), (2, 1.5)] {
+            let params = element(packed.arrays, "g_LFeature_ShadowParams", cascade)
+            XCTAssertEqual(params.x, 1.4, accuracy: 1e-6)
+            XCTAssertEqual(params.y, ratio, accuracy: 1e-6)
+            XCTAssertEqual(params.z, 0)
+            XCTAssertEqual(params.w, 0)
+        }
+    }
+
+    /// With soft shadows at high or ultra a shadowed point's faces narrow so the widest filter
+    /// stays inside each (build 27428392's 0x14028df45…): `Direction.xy`, the shadow pass and the
+    /// receivers all see the narrowed projection. Without them, or below high, it is WE's FOV's.
+    func testSoftShadowsNarrowAPointsFaces() {
+        var point = light(.point, shadow: true)
+        point.radius = 20
+        let unnarrowed = 1 / tan(46 * Float.pi / 180)
+        // Map 512 at high: faces 256 × 170; r = 0.35 × 12 = 4.2 texels.
+        let high = SceneShadowViews.pointProjection(point, quality: 3, orthographic: false, softShadowMapSize: 512)
+        XCTAssertEqual(high.columns.0.x, 1 - 2 * (4.2 + 1) / 256, accuracy: 1e-5)
+        XCTAssertEqual(high.columns.1.y, 1 - 2 * (4.2 + 1) / 170, accuracy: 1e-5)
+        XCTAssertLessThan(high.columns.0.x, unnarrowed)
+        let plain = SceneShadowViews.pointProjection(point, quality: 3, orthographic: false)
+        XCTAssertEqual(plain.columns.0.x, unnarrowed, accuracy: 1e-5)
+        XCTAssertEqual(SceneShadowViews.pointProjection(point, quality: 2, orthographic: false, softShadowMapSize: 256),
+                       SceneShadowViews.pointProjection(point, quality: 2, orthographic: false), "below high: WE's FOV")
+        // A huge penumbra stops at a quarter of the face less two texels: 1 − 2(63.5 + 1)/256.
+        point.penumbra = 1000
+        XCTAssertEqual(SceneShadowViews.pointProjection(point, quality: 4, orthographic: false, softShadowMapSize: 512).columns.0.x,
+                       1 - 2 * 64.5 / 256, accuracy: 1e-5)
+
+        point.penumbra = 1
+        var soft = SceneLightPacker.ShadowContext(quality: 3, eye: SIMD3(0, 0, 10), forward: SIMD3(0, 0, -1), orthographic: false)
+        soft.softShadows = true
+        let packed = pack([entry(point)], context: soft)
+        XCTAssertEqual(element(packed.arrays, "g_LCluster_Direction", 0).x, high.columns.0.x, accuracy: 1e-6)
+        XCTAssertEqual(element(packed.arrays, "g_LCluster_Direction", 0).y, high.columns.1.y, accuracy: 1e-6)
     }
 
     /// The shadowed directionals fill the first `directionalshadow` slots whatever their order,

@@ -17,6 +17,8 @@ struct SceneEngineCombos: Equatable {
     var lightBudget: WELightConfig?
     /// The user's shadows setting (0 disabled … 4 ultra), for `LIGHTS_SHADOW_MAPPING_QUALITY`.
     var shadowQuality = 0
+    /// Soft shadows (PCSS) are on (`SceneRenderSettings.softShadowsActive`).
+    var softShadows = false
     /// Build 27318331's lighting (`SceneLightingSettings.clustered`).
     var clusteredLighting = LightingV1Require.Headers.installed == .clustered
     /// `general.fogdistance` and `fogheight` (`SceneEngineCombos+Fog.swift`).
@@ -43,6 +45,7 @@ struct SceneEngineCombos: Equatable {
                   lightBudget: shadows == 0 ? lighting.lightConfig?.withShadowsDisabled : lighting.lightConfig,
                   shadowQuality: shadows, fogDistance: lighting.fog.distance, fogHeight: lighting.fog.height)
         clusteredLighting = lighting.clustered
+        softShadows = settings.softShadowsActive
     }
 
     /// The combos to lay over a material whose own combos resolved to `material` (its `LIGHTING`

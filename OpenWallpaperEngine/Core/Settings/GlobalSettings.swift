@@ -319,6 +319,9 @@ struct GlobalSettings: Codable, Equatable {
     var shadows = GSLightingQuality.medium
     /// WE's `volumetrics` setting, on the same scale as `shadows` [?: default taken as shadows'].
     var volumetrics = GSLightingQuality.medium
+    /// WE's "Soft shadows (PCSS)" (`pcss`, off by default); it takes effect at high and ultra
+    /// shadows only (`SceneRenderSettings.softShadowsActive`).
+    var softShadows = false
     /// "Cheaper shadows" (on by default): shadow maps at half WE's size, smoothed by the
     /// comparison filter (`SceneShadowAtlas.mapSize`).
     var cheaperShadows = true
@@ -452,6 +455,7 @@ struct GlobalSettings: Codable, Equatable {
         case syncPropertiesAcrossDisplays
         case mediaIntegration
         case cheaperShadows
+        case softShadows = "pcss"
         case screenshotResolution, screenshotFolder
         case audioRecordingThreshold
         case theming
@@ -524,6 +528,7 @@ extension GlobalSettings {
         read(.syncPropertiesAcrossDisplays, &syncPropertiesAcrossDisplays)
         read(.mediaIntegration, &mediaIntegration)
         read(.cheaperShadows, &cheaperShadows)
+        read(.softShadows, &softShadows)
         read(.screenshotResolution, &screenshotResolution)
         read(.screenshotFolder, &screenshotFolder)
         read(.audioRecordingThreshold, &audioRecordingThreshold)

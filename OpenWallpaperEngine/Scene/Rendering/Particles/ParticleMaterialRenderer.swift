@@ -25,6 +25,8 @@ final class ParticleMaterialRenderer: @unchecked Sendable {
     private var samplers: [UInt32: MTLSamplerState] = [:]
     /// `_rt_shadowAtlas`'s comparison sampler (`SceneShadowAtlas.makeSampler`).
     private let shadowSampler: MTLSamplerState
+    /// `g_TextureShadowAtlasRaw`'s plain sampler (`SceneShadowAtlas.makeRawSampler`).
+    private let rawShadowSampler: MTLSamplerState
 
     /// Pipelines compile off the render thread. Guarded by `pipelineLock`.
     private let compileQueue = DispatchQueue(label: "owe.particle-pipelines", qos: .userInitiated, attributes: .concurrent)
@@ -92,9 +94,11 @@ final class ParticleMaterialRenderer: @unchecked Sendable {
 
     init?(device: MTLDevice) {
         self.device = device
-        guard let zero = device.makeBuffer(length: 64), let shadow = SceneShadowAtlas.makeSampler(device: device) else { return nil }
+        guard let zero = device.makeBuffer(length: 64), let shadow = SceneShadowAtlas.makeSampler(device: device),
+              let raw = SceneShadowAtlas.makeRawSampler(device: device) else { return nil }
         zeroAttributes = zero
         shadowSampler = shadow
+        rawShadowSampler = raw
         uniformArena = SceneUniformArena(device: device)
     }
 
@@ -311,8 +315,10 @@ final class ParticleMaterialRenderer: @unchecked Sendable {
             default:
                 continue
             }
-            // The atlas takes WE's comparison sampler (`SceneShadowAtlas.makeSampler`).
-            let sampler = texture === context.shadowAtlas ? shadowSampler : sampler(for: flags)
+            // The atlas takes WE's comparison sampler (`SceneShadowAtlas.makeSampler`), except
+            // where the soft shadows read its depths.
+            let sampler = texture !== context.shadowAtlas ? sampler(for: flags)
+                : SceneShadowAtlas.readsRaw(slot: slot) ? rawShadowSampler : shadowSampler
             encoder.setFragmentTexture(texture, index: slot)
             encoder.setFragmentSamplerState(sampler, index: slot)
             encoder.setVertexTexture(texture, index: slot)

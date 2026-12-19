@@ -96,7 +96,7 @@ enum SettingsTab: Int, CaseIterable, Identifiable {
                     SettingField(\.batteryQuality), SettingField(\.batteryQualityPreset), SettingField(\.batteryFrameRateCap),
                     SettingField(\.antiAliasing), SettingField(\.postProcessing), SettingField(\.textureResolution),
                     SettingField(\.sceneDetail), SettingField(\.renderResolution), SettingField(\.upscaling),
-                    SettingField(\.renderScale), SettingField(\.shadows),
+                    SettingField(\.renderScale), SettingField(\.shadows), SettingField(\.softShadows),
                     SettingField(\.volumetrics), SettingField(\.fps), SettingField(\.fpsSetByUser), SettingField(\.qualityEfficiency),
                     SettingField(\.particleBudget),
                     SettingField(\.reflections)]

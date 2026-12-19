@@ -118,6 +118,8 @@ enum ShaderPrelude {
         "#define frac(x) fract(x)",
         "#define lerp(x, y, a) mix(x, y, a)",
         "#define saturate(x) clamp(x, 0.0, 1.0)",
+        // HLSL's, which build 27428392's soft shadows call (`PerformLighting_V1`).
+        "#define rsqrt(x) inversesqrt(x)",
         "#define atan2(y, x) atan(y, x)",
         "#define fmod(x, y) ((x) - (y) * trunc((x) / (y)))",
         "#define log10(x) (log2(x) * 0.301029995663981)",

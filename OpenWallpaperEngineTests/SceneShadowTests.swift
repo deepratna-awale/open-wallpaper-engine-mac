@@ -72,6 +72,17 @@ final class SceneShadowTests: XCTestCase {
         XCTAssertFalse(SceneRenderSettings().cheaperShadows)
     }
 
+    /// WE's `pcss` key is the soft shadows setting, off by default, and reaches the renderer.
+    func testSoftShadowsSettingReadsWEsPcssKey() throws {
+        let old = try JSONDecoder().decode(GlobalSettings.self, from: Data("{}".utf8))
+        XCTAssertFalse(old.softShadows)
+        let on = try JSONDecoder().decode(GlobalSettings.self, from: Data(#"{"pcss": true}"#.utf8))
+        XCTAssertTrue(on.softShadows)
+        XCTAssertTrue(SceneRenderSettings(on).softShadows)
+        let stored = try JSONSerialization.jsonObject(with: JSONEncoder().encode(on)) as? [String: Any]
+        XCTAssertEqual(stored?["pcss"] as? Bool, true)
+    }
+
     /// Each point light's six faces are one batch; the other maps go six views at a time.
     func testBatchesPutEachPointAloneAndSixViewsTogether() {
         let view = matrix_identity_float4x4

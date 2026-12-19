@@ -10,6 +10,9 @@ struct SceneRenderSettings: Equatable {
     var reflection = true
     var shadows = GSLightingQuality.medium
     var volumetrics = GSLightingQuality.medium
+    /// WE's "Soft shadows (PCSS)" (`pcss`, off by default): read only at high or ultra shadows
+    /// (`softShadowsActive`).
+    var softShadows = false
     /// "Cheaper shadows": shadow maps at half WE's size (`SceneShadowAtlas.mapSize`). Off draws
     /// them as WE does.
     var cheaperShadows = false
@@ -44,11 +47,16 @@ struct SceneRenderSettings: Equatable {
 
     init() {}
 
+    /// Soft shadows take effect: WE checks its `pcss` flag (ctx+0x1df) only with shadows at
+    /// high or ultra (0x1401c7d85, 0x14028df52), and greys the option out below.
+    var softShadowsActive: Bool { softShadows && shadows.level >= 3 }
+
     init(_ settings: GlobalSettings) {
         postProcessing = settings.postProcessing
         reflection = settings.reflections
         shadows = settings.shadows
         volumetrics = settings.volumetrics
+        softShadows = settings.softShadows
         cheaperShadows = settings.cheaperShadows
         particleBudget = settings.particleBudget
         renderResolution = settings.renderResolution

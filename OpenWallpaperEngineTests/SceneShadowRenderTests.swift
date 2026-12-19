@@ -45,7 +45,9 @@ final class SceneShadowRenderTests: XCTestCase {
 
     // MARK: - Fixtures
 
-    private func builder(_ budget: WELightConfig, quality: Int) -> ModelMaterialPlanBuilder {
+    private func builder(_ budget: WELightConfig, quality: Int, softShadows: Bool = false) -> ModelMaterialPlanBuilder {
+        var engine = SceneEngineCombos(sceneOrtho: false, lightBudget: budget, shadowQuality: quality)
+        engine.softShadows = softShadows
         let roots = [Fixtures.url("ModelMaterials"), ShaderVariantTests.weAssets]
         return ModelMaterialPlanBuilder(
             translator: ShaderVariantTranslator(compiler: InProcessShaderCompiler(), cacheDirectory: cache),
@@ -56,7 +58,7 @@ final class SceneShadowRenderTests: XCTestCase {
                 return nil
             },
             loadTexture: { _, _ in .image(NSImage(size: NSSize(width: 4, height: 4))) },
-            sceneEngineCombos: SceneEngineCombos(sceneOrtho: false, lightBudget: budget, shadowQuality: quality))
+            sceneEngineCombos: engine)
     }
 
     /// An upward plane of half-size `planeHalf` at y = 0, wound counter-clockwise about +Y.
@@ -97,12 +99,14 @@ final class SceneShadowRenderTests: XCTestCase {
     /// The plane drawn with the light, once with the cube casting and once without; RGBA bytes of
     /// each, and the atlas drawn.
     private func render(light: SceneLight, world: simd_float4x4, budget: WELightConfig,
-                        quality: Int = 3, cube custom: SceneModelPlan? = nil) throws -> (without: [UInt8], with: [UInt8]) {
-        let builder = builder(budget, quality: quality)
+                        quality: Int = 3, softShadows: Bool = false,
+                        cube custom: SceneModelPlan? = nil) throws -> (without: [UInt8], with: [UInt8]) {
+        let builder = builder(budget, quality: quality, softShadows: softShadows)
         let cube = try custom ?? plan(ModelRenderTests.cube(), material: "materials/facecolor.json", builder: builder, half: 1)
         let plane = try plan(Self.plane(), material: "materials/lit.json", builder: builder, half: Self.planeHalf)
         XCTAssertNotNil(cube.meshes[0].material.shadowCaster, "an opaque material under a shadow budget casts")
         XCTAssertEqual(plane.meshes[0].material.pass.variant?.combos["LIGHTS_SHADOW_MAPPING_QUALITY"], quality)
+        XCTAssertEqual(plane.meshes[0].material.pass.variant?.combos["SHADOW_PCSS_ENABLED"] ?? 0, softShadows ? 1 : 0)
         let cubeObject = SceneModelObject(id: "cube", name: "cube", order: 0, authored: WESceneModel(source: .path("cube.mdl")),
                                           plan: cube)
         let planeObject = SceneModelObject(id: "plane", name: "plane", order: 1, authored: WESceneModel(source: .path("plane.mdl")),
@@ -119,7 +123,8 @@ final class SceneShadowRenderTests: XCTestCase {
             [SceneLightPacker.Light(light: light, world: world, localOrigin: .zero, visible: true, id: "light")],
             budget: budget, shadows: true, viewForward: camera.forward,
             shadowContext: SceneLightPacker.ShadowContext(quality: quality, eye: camera.eye, forward: camera.forward,
-                                                          orthographic: false, atlasExtent: shadowPass.atlas.extent))
+                                                          orthographic: false, atlasExtent: shadowPass.atlas.extent,
+                                                          softShadows: softShadows))
         XCTAssertFalse(packed.shadows.maps.isEmpty)
         var frame = BuiltinFrameContext(time: 1)
         frame.camera = camera
@@ -259,6 +264,70 @@ final class SceneShadowRenderTests: XCTestCase {
         light.intensity = 1.5
         let images = try render(light: light, world: world, budget: WELightConfig(directional: 1, directionalShadow: 1))
         compare(images, towardLight: { _ in (-direction, 100) }, label: "directional")
+    }
+
+    // MARK: - Soft shadows
+
+    /// The plane's pixels the cube darkens to between 15 % and 85 % of the unshadowed plane (the
+    /// penumbra), and those it darkens below half (the shadow).
+    private static func penumbra(_ images: (without: [UInt8], with: [UInt8])) -> (soft: Int, shadow: Int) {
+        var soft = 0, shadow = 0
+        for y in 0..<size {
+            for x in 0..<size where planePoint(x: x, y: y) != nil {
+                let index = (y * size + x) * 4
+                let without = Float(images.without[index]), with = Float(images.with[index])
+                guard without > 40 else { continue }
+                if with > without * 0.15 && with < without * 0.85 { soft += 1 }
+                if with < without * 0.5 { shadow += 1 }
+            }
+        }
+        return (soft, shadow)
+    }
+
+    /// With soft shadows (`SHADOW_PCSS_ENABLED`, the atlas read raw), a penumbra of 4 widens the
+    /// shadow's edge several times over the fixed filter's while the shadow keeps its size; a
+    /// penumbra of 0 keeps the hard edge (WE's captures: pen0 on ≈ off, pen4 visibly softer).
+    func testSoftShadowsWidenTheEdgeWithThePenumbra() throws {
+        let position = SIMD3<Float>(1.2, 7, -0.8)
+        let world = Self.lightWorld(position: position, direction: SIMD3(-0.1, -1, 0.05))
+        let budget = WELightConfig(spot: 1, spotShadow: 1)
+        var light = Self.light(.spot)
+        let hard = Self.penumbra(try render(light: light, world: world, budget: budget))
+        light.penumbra = 0
+        let none = Self.penumbra(try render(light: light, world: world, budget: budget, softShadows: true))
+        light.penumbra = 4
+        let soft = Self.penumbra(try render(light: light, world: world, budget: budget, softShadows: true))
+        print("spot penumbra px: fixed \(hard), PCSS pen0 \(none), PCSS pen4 \(soft)")
+        XCTAssertGreaterThan(hard.shadow, 500)
+        XCTAssertLessThan(abs(Float(none.soft - hard.soft)), Float(hard.soft) * 0.5 + 20, "penumbra 0 stays hard")
+        XCTAssertGreaterThan(soft.soft, 3 * max(hard.soft, 1), "penumbra 4 widens the edge")
+        XCTAssertLessThan(abs(Float(soft.shadow - hard.shadow)) / Float(hard.shadow), 0.35, "the shadow keeps its size")
+    }
+
+    /// The point light's faces (narrowed for the filter, `SceneShadowViews.pointProjection`) and
+    /// the directional cascades (`g_LFeature_ShadowParams`) soften too, without losing the shadow.
+    func testPointAndDirectionalSoftShadowsSoftenTheEdge() throws {
+        let position = SIMD3<Float>(-1, 6, 0.7)
+        var point = Self.light(.point)
+        point.penumbra = 4
+        let pointWorld = Self.lightWorld(position: position, direction: SIMD3(1, 0, 0))
+        let pointBudget = WELightConfig(point: 1, pointShadow: 1)
+        let pointHard = Self.penumbra(try render(light: point, world: pointWorld, budget: pointBudget))
+        let pointSoft = Self.penumbra(try render(light: point, world: pointWorld, budget: pointBudget, softShadows: true))
+        let direction = simd_normalize(SIMD3<Float>(0.35, -1, 0.2))
+        var sun = Self.light(.directional)
+        sun.intensity = 1.5
+        sun.penumbra = 4
+        let sunWorld = Self.lightWorld(position: SIMD3(0, 10, 0), direction: direction)
+        let sunBudget = WELightConfig(directional: 1, directionalShadow: 1)
+        let sunHard = Self.penumbra(try render(light: sun, world: sunWorld, budget: sunBudget))
+        let sunSoft = Self.penumbra(try render(light: sun, world: sunWorld, budget: sunBudget, softShadows: true))
+        print("point \(pointHard) → \(pointSoft), directional \(sunHard) → \(sunSoft)")
+        for (label, hard, soft) in [("point", pointHard, pointSoft), ("directional", sunHard, sunSoft)] {
+            XCTAssertGreaterThan(hard.shadow, 500, label)
+            XCTAssertGreaterThan(soft.soft, Int(1.5 * Float(max(hard.soft, 1))), "\(label): the edge widens")
+            XCTAssertLessThan(abs(Float(soft.shadow - hard.shadow)) / Float(hard.shadow), 0.35, "\(label): the shadow stays")
+        }
     }
 
     /// A script's model data casts with the triangle list `applyData` left, not the one it was

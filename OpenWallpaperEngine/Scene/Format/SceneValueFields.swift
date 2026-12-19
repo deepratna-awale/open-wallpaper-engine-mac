@@ -60,7 +60,7 @@ enum SceneAnimationLayerValueField: String, CaseIterable {
 enum SceneLightValueField: String, CaseIterable {
     case color, intensity, radius, exponent, innercone, outercone, controlpoint
     case castshadow, usecookie, castvolumetrics, density, volumetricsexponent, volumetricsscattering
-    case cascadedistance0, cascadedistance1, cascadedistance2, lightsourcesize
+    case cascadedistance0, cascadedistance1, cascadedistance2, lightsourcesize, penumbra
 }
 
 /// Fields of a particle object's `instanceoverride`. Each multiplies (or, for colours, replaces)

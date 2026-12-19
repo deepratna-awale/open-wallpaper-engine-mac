@@ -47,13 +47,15 @@ extension SceneEngineCombos {
     }
 
     /// Build 27318331's (0x1401c7a8f…0x1401c7e3f): the directional counts, and the shadow quality
-    /// whether or not a light casts a shadow, unless the material's `RECEIVESHADOWS` is set to 0.
+    /// whether or not a light casts a shadow, unless the material's `RECEIVESHADOWS` is set to 0;
+    /// `SHADOW_PCSS_ENABLED` with soft shadows on, under the same condition (0x1401c7d6c).
     /// The other lights are no longer combos (`LightingV1Clustered`).
     private func clusteredLightingCombos(for material: [String: Int]) -> [String: Int] {
         let budget = lightBudget ?? WELightConfig()
         let receivesShadows = material["RECEIVESHADOWS"].map { $0 != 0 } ?? true
         return ["LIGHTS_DIRECTIONAL": budget.directional,
                 "LIGHTS_DIRECTIONAL_SHADOW": receivesShadows ? budget.directionalShadow : 0,
-                "LIGHTS_SHADOW_MAPPING_QUALITY": receivesShadows ? shadowQuality : 0]
+                "LIGHTS_SHADOW_MAPPING_QUALITY": receivesShadows ? shadowQuality : 0,
+                "SHADOW_PCSS_ENABLED": receivesShadows && softShadows ? 1 : 0]
     }
 }

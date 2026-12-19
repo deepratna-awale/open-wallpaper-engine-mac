@@ -89,6 +89,20 @@ final class SceneShadowAtlas {
         return device.makeSamplerState(descriptor: descriptor)
     }
 
+    /// The soft shadows' `g_TextureShadowAtlasRaw`: the atlas's depths read as they are, with no
+    /// comparison and no filtering, (0, 0, 0, 0) past its edges.
+    static func makeRawSampler(device: MTLDevice) -> MTLSamplerState? {
+        let descriptor = MTLSamplerDescriptor()
+        descriptor.sAddressMode = .clampToBorderColor
+        descriptor.tAddressMode = .clampToBorderColor
+        descriptor.borderColor = .transparentBlack
+        descriptor.label = "\(name) raw"
+        return device.makeSamplerState(descriptor: descriptor)
+    }
+
+    /// The atlas bound at `slot` is read through `g_TextureShadowAtlasRaw`, not compared.
+    static func readsRaw(slot: Int) -> Bool { slot == EngineBoundSampler.shadowAtlasRaw.slot }
+
     /// A shadow map's side for the user's shadows setting (0x14025d3e0): 256 at low and medium,
     /// 512 at high, 1024 at ultra. A point light's cell and each directional cascade are one map.
     ///
