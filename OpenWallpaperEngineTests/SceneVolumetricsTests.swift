@@ -99,6 +99,10 @@ final class SceneVolumetricsTests: XCTestCase {
             XCTAssertEqual(plan.lights.map(\.id), ["1", "2", "3"])
             XCTAssertEqual(plan.blurH != nil, quality.level < 3, "\(quality): WE blurs below quality 3")
             XCTAssertEqual(plan.blurV != nil, quality.level < 3)
+            // Older asset builds have no `volumetricscombine`.
+            let depthAware = (try? BuiltinShader.reads("DEPTHAWARE", in: "volumetricscombine")) ?? false
+            XCTAssertEqual(plan.blurDepthAware != nil, depthAware && quality.level == 4, "\(quality): and at ultra through the depth")
+            XCTAssertEqual(plan.combine.variant.combos["DEPTHAWARE"], depthAware ? (quality.level >= 2 ? 1 : 0) : nil)
             XCTAssertEqual(SceneVolumetricsPlan.divisor(quality: quality.level), quality.level >= 3 ? 4 : 8)
             for light in plan.lights {
                 XCTAssertEqual(light.front.variant.combos["QUALITY"], quality.level)
@@ -115,7 +119,7 @@ final class SceneVolumetricsTests: XCTestCase {
             XCTAssertNotNil(plan.lights[1].cookie, "the cookie spot binds its cookie")
             XCTAssertTrue(plan.lights[1].front.variant.textureSlots.contains(2))
             XCTAssertEqual(Set(plan.lights[0].front.variant.textureSlots), [1, 3])
-            XCTAssertEqual(plan.combine.blending, "additive")
+            XCTAssertEqual(plan.combine.blending, depthAware ? "translucent" : "additive")
             XCTAssertEqual(plan.combine.material, "materials/util/volumetrics_combine.json")
         }
     }
@@ -224,7 +228,7 @@ final class SceneVolumetricsTests: XCTestCase {
         XCTAssertEqual(volume.renderVars[1], SIMD4(118.8, cos(20 * .pi / 180), cos(30 * .pi / 180), 3))
         XCTAssertEqual(volume.renderVars[2], SIMD4(100, 50, -20, 2))
         XCTAssertEqual(volume.renderVars[3], SIMD4(1, 0, 0, 0), "the light's local +X")
-        XCTAssertEqual(volume.renderVars[4], SIMD4(1, 0.8, 0.6, 1.5), "the colour without the intensity")
+        XCTAssertEqual(volume.renderVars[4], SIMD4(0.5, 0.4, 0.3, 1.5), "the colour without the intensity, times the default scattering")
         // Down the light's +X: the axis projects to the clip centre, reversed like every WE
         // projection: 1 (orthographic near) at depth 1, the radius at 0.
         func clip(_ distance: Float) -> SIMD3<Float> {
@@ -290,7 +294,7 @@ final class SceneVolumetricsTests: XCTestCase {
         let scene = VolumetricsReference.Image(width: width, height: height) { x, y in
             SIMD4(0.2, Float(y) / Float(height - 1) * 0.6, 0.1, 1)
         }.quantized
-        for quality in [GSLightingQuality.low, .ultra] {
+        for quality in [GSLightingQuality.low, .high, .ultra] {
             let plan = try XCTUnwrap(plan([Self.object("1", Self.spot())], quality))
             XCTAssertTrue(pipelines.waitUntilReady(plan, sceneFormat: .rgba8Unorm))
             XCTAssertEqual(pipelines.failedCount, 0)
@@ -298,13 +302,16 @@ final class SceneVolumetricsTests: XCTestCase {
             let lightBufferB = try texture(light, usage: [.renderTarget, .shaderRead])
             let target = try texture(scene, usage: [.renderTarget, .shaderRead])
             let commands = try XCTUnwrap(queue.makeCommandBuffer())
-            XCTAssertTrue(stage.finish(plan, lightBuffer: lightBuffer, lightBufferB: lightBufferB, into: target,
+            // A depth that is the same everywhere: every depth-aware weight is 1.
+            let back = try depthTexture(width: width, height: height, value: 0.5)
+            XCTAssertTrue(stage.finish(plan, lightBuffer: lightBuffer, lightBufferB: lightBufferB, back: back, into: target,
                                        frame: BuiltinFrameContext(), commandBuffer: commands))
             commands.commit()
             commands.waitUntilCompleted()
             let drawn = try TextureUploadTests.read(target, device: device)
-            let expected = VolumetricsReference.finish(scene: scene, lightBuffer: light,
-                                                       blurs: SceneVolumetricsPlan.blurs(quality: quality.level)).bytes
+            let blur: VolumetricsReference.Blur = plan.blurH != nil ? .acrossAndDown : plan.blurDepthAware != nil ? .depthAware : .none
+            let expected = VolumetricsReference.finish(scene: scene, lightBuffer: light, blur: blur,
+                                                       composes: plan.combine.variant.fragmentMSL.contains("exp(")).bytes
             var worst = 0
             for index in drawn.indices where index % 4 != 3 {
                 worst = max(worst, abs(Int(drawn[index]) - Int(expected[index])))
@@ -317,6 +324,7 @@ final class SceneVolumetricsTests: XCTestCase {
     /// along each pixel's ray (`VolumetricsReference.march`), before the combine.
     func testTheRayMarchMatchesTheCPUModelAlongEachRay() throws {
         _ = try Fixtures.assets()
+        let scatters = try BuiltinShader.reads("CalculateVolumetricsScattering", in: "volumetricsfront")
         let width = 256, height = 144
         var rightward = matrix_identity_float4x4
         rightward.columns.3 = SIMD4(70, 80, -10, 1)
@@ -371,7 +379,8 @@ final class SceneVolumetricsTests: XCTestCase {
                             // Reversed depth: the near faces are the greatest depth, the far ones the least.
                             expected = VolumetricsReference.march(volume, point: light.kind == .point,
                                                                   viewProjection: viewProjection, x: x, y: y,
-                                                                  near: front.max, far: back.min, quality: quality.level)
+                                                                  near: front.max, far: back.min, quality: quality.level,
+                                                                  scatters: scatters)
                         }
                         let i = (row * buffer.width + column) * 4
                         compared += 1
@@ -474,6 +483,17 @@ final class SceneVolumetricsTests: XCTestCase {
         let texture = try XCTUnwrap(device.makeTexture(descriptor: descriptor))
         texture.replace(region: MTLRegionMake2D(0, 0, image.width, image.height), mipmapLevel: 0,
                         withBytes: image.bytes, bytesPerRow: image.width * 4)
+        return texture
+    }
+
+    /// `_rt_volumetricsBack` holding one clip depth everywhere.
+    private func depthTexture(width: Int, height: Int, value: Float) throws -> MTLTexture {
+        let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .r32Float, width: width, height: height,
+                                                                  mipmapped: false)
+        descriptor.usage = .shaderRead
+        let texture = try XCTUnwrap(device.makeTexture(descriptor: descriptor))
+        let values = [Float](repeating: value, count: width * height)
+        texture.replace(region: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0, withBytes: values, bytesPerRow: width * 4)
         return texture
     }
 

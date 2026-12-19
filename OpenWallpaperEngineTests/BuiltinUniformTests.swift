@@ -14,6 +14,27 @@ final class BuiltinUniformTests: XCTestCase {
         return result
     }
 
+    /// `LinearizeSceneDepth` of the clip depth a point at distance D projects to gives D back, for
+    /// WE's reversed perspective and orthographic projections; the uniform reads the frame's camera.
+    func testDepthLinearizeParamsGiveTheDistanceBack() {
+        let projections = [SceneCamera.perspective(fovDegrees: 50, aspect: 16 / 9, near: 0.1, far: 1000),
+                           SceneCamera.orthographic(size: SIMD2(1920, 1080))]
+        for projection in projections {
+            let p = BuiltinUniforms.depthLinearizeParams(projection: projection)
+            for distance: Float in [1, 37.5, 400, 900] {
+                let clip = projection * SIMD4(0, 0, -distance, 1)
+                let depth = clip.z / clip.w
+                XCTAssertEqual((depth * p.z + p.w) / (depth * p.x + p.y), distance, accuracy: distance * 1e-4)
+            }
+        }
+        var frame = BuiltinFrameContext()
+        frame.camera.projection = projections[0]
+        let p = BuiltinUniforms.depthLinearizeParams(projection: projections[0])
+        XCTAssertEqual(BuiltinUniforms.value(named: "g_DepthLinearizeParams", frame: frame, pass: BuiltinPassContext(targetSize: SIMD2(64, 64))),
+                       [p.x, p.y, p.z, p.w])
+        XCTAssertTrue(BuiltinUniforms.isBuiltin("g_DepthLinearizeParamsPerspective"))
+    }
+
     func testScalarsAndDaytimeAlias() {
         frame.time = 12.5
         frame.frameTime = 0.02

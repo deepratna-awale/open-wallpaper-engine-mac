@@ -54,14 +54,43 @@ enum VolumetricsReference {
         }.quantized
     }
 
-    /// WE's finish: `blurs` runs `volumetrics_blur_h` then `_v` (through an RGBA8 target), and
-    /// `volumetrics_combine` adds the light buffer to the scene (`passthrough`, additive).
-    static func finish(scene: Image, lightBuffer: Image, blurs: Bool) -> Image {
+    /// `blur_k3` with `DEPTHAWARE` over a depth that is the same everywhere, so every depth weight
+    /// is 1: the centre ×4, the edges ×2 and the corners ×1 at ±1 texel, clamped, over 16.
+    static func blurDepthAware(_ image: Image) -> Image {
+        Image(width: image.width, height: image.height) { x, y in
+            var sum = image[x, y] * 4
+            for (dx, dy) in [(-1, -1), (0, -1), (1, -1), (-1, 0), (1, 0), (-1, 1), (0, 1), (1, 1)] {
+                sum += image[x + dx, y + dy] * (dx == 0 || dy == 0 ? 2 : 1)
+            }
+            return SIMD4(sum.x / 16, sum.y / 16, sum.z / 16, 1)
+        }.quantized
+    }
+
+    /// How a finish blurs (`SceneVolumetricsPlan`).
+    enum Blur { case none, acrossAndDown, depthAware }
+
+    /// WE's finish: the blur, then `volumetrics_combine`. Build 27318331's combine (`composes`)
+    /// lays `ComposeVolumetrics` of the buffer over the scene, translucent (its depth-aware
+    /// upscale is the buffer itself when both are one size and the depth is even); earlier
+    /// builds' added the buffer (`passthrough`, additive).
+    static func finish(scene: Image, lightBuffer: Image, blur: Blur, composes: Bool) -> Image {
         var light = lightBuffer
-        if blurs { light = blur3(blur3(light, vertical: false), vertical: true) }
+        switch blur {
+        case .none: break
+        case .acrossAndDown: light = blur3(blur3(light, vertical: false), vertical: true)
+        case .depthAware: light = blurDepthAware(light)
+        }
         return Image(width: scene.width, height: scene.height) { x, y in
             let add = light[x, y]
-            return simd_clamp(scene[x, y] + SIMD4(add.x * add.w, add.y * add.w, add.z * add.w, add.w), .zero, SIMD4(repeating: 1))
+            guard composes else {
+                return simd_clamp(scene[x, y] + SIMD4(add.x * add.w, add.y * add.w, add.z * add.w, add.w), .zero, SIMD4(repeating: 1))
+            }
+            let energy = max(add.x, max(add.y, add.z))
+            let opacity = 1 - exp(-energy)
+            let color = SIMD3(add.x, add.y, add.z) / max(energy, 0.0001)
+            let below = scene[x, y]
+            let rgb = color * opacity + SIMD3(below.x, below.y, below.z) * (1 - opacity)
+            return simd_clamp(SIMD4(rgb, below.w), .zero, SIMD4(repeating: 1))
         }.quantized
     }
 
@@ -103,7 +132,7 @@ enum VolumetricsReference {
     /// `y`), ray-marching from `near` to the nearer of `far` and the scene's depth (the far plane).
     /// Depth is reversed (`REVERSEDEPTH`): the far plane is 0, and nearer is greater.
     static func march(_ light: SceneVolumetricLight, point: Bool, viewProjection: simd_float4x4, x: Float, y: Float,
-                      near: Float, far: Float, quality: Int,
+                      near: Float, far: Float, quality: Int, scatters: Bool = true,
                       fog: SceneFogSettings? = nil, eye: SIMD3<Float> = .zero) -> SIMD3<Float> {
         let sampleCount: Float = [1: 2, 2: 3, 3: 5, 4: 8][quality] ?? 2
         let inverse = viewProjection.inverse
@@ -117,8 +146,11 @@ enum VolumetricsReference {
         let end = world(max(0, far))
         let step = (end - position) / (sampleCount + 1)
         let invRadius = 1 / spot.x
-        var maxLightScale = spot.w * simd_length(end - position) * invRadius
-        if point { maxLightScale *= 0.5 }
+        // Build 27318331 (`scatters`): the path through the volume in radii, halved for a point,
+        // scatters `(1 − e^−thickness·path) / 4` (`common_volumetrics.h`); before, the intensity
+        // grew with the path and the density scaled it by 1/10.
+        var opticalDistance = simd_length(end - position) * invRadius
+        if point { opticalDistance *= 0.5 }
         var factor: Float = 0
         for _ in 0..<Int(sampleCount) {
             position += step
@@ -148,6 +180,9 @@ enum VolumetricsReference {
             factor += sample
         }
         factor /= sampleCount
-        return origin.w * maxLightScale * factor * SIMD3(color.x, color.y, color.z) * 0.1
+        let rgb = SIMD3(color.x, color.y, color.z)
+        guard scatters else { return origin.w * spot.w * opticalDistance * factor * rgb * 0.1 }
+        let scattering = (1 - exp(-origin.w * opticalDistance)) * 0.25
+        return scattering * spot.w * factor * rgb
     }
 }
