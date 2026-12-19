@@ -745,8 +745,16 @@ final class SceneModelRenderer: SceneModelDrawing, @unchecked Sendable {
 
     /// The mesh attribute a shader input named one of `names` reads: the same attribute when the
     /// mesh has it, else the first of the mesh's attributes with the input's semantic and index.
+    /// Build 27428392's inputs this app's attribute table lacks, by the D3D semantic WE binds them
+    /// with (its input element table, 0x1405d4330): `a_Color4u` is COLOR 0 (R8G8B8A8_UNORM, bit
+    /// 0x8000000), so a mesh's float `a_Color` (script model data's `color`) feeds it, as the
+    /// Quick Effects fog volume (`quickeffects/reactivefog.vert`) expects.
+    /// shortcut: a `.mdl` that stores the 4-byte colour itself isn't read; add bit 0x8000000 (and
+    /// `a_PuppetShadowData`, TEXCOORD 6, 0x4000000) to `MDLVertexAttribute.all` when one turns up.
+    static let semanticAliases: [String: MDLVertexAttribute] = ["a_Color4u": .color]
+
     static func meshAttribute(for names: [String], in format: MDLVertexFormat) -> MDLVertexAttribute? {
-        let wanted = names.compactMap(MDLVertexAttribute.named)
+        let wanted = names.compactMap { MDLVertexAttribute.named($0) ?? semanticAliases[$0] }
         if let exact = wanted.first(where: format.contains) { return exact }
         for shader in wanted {
             if let match = MDLVertexAttribute.all.first(where: {
