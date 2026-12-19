@@ -102,7 +102,7 @@ final class SceneShadowRenderTests: XCTestCase {
         let cube = try custom ?? plan(ModelRenderTests.cube(), material: "materials/facecolor.json", builder: builder, half: 1)
         let plane = try plan(Self.plane(), material: "materials/lit.json", builder: builder, half: Self.planeHalf)
         XCTAssertNotNil(cube.meshes[0].material.shadowCaster, "an opaque material under a shadow budget casts")
-        XCTAssertEqual(plane.meshes[0].material.pass.variant?.combos["LIGHTS_SHADOW_MAPPING"], 1)
+        XCTAssertEqual(plane.meshes[0].material.pass.variant?.combos["LIGHTS_SHADOW_MAPPING_QUALITY"], quality)
         let cubeObject = SceneModelObject(id: "cube", name: "cube", order: 0, authored: WESceneModel(source: .path("cube.mdl")),
                                           plan: cube)
         let planeObject = SceneModelObject(id: "plane", name: "plane", order: 1, authored: WESceneModel(source: .path("plane.mdl")),
@@ -115,7 +115,7 @@ final class SceneShadowRenderTests: XCTestCase {
         XCTAssertTrue(shadowPass.waitUntilReady(cube))
 
         let camera = Self.camera
-        let packed = SceneLightPacker.lightingV1(
+        let packed = SceneLightPacker.frame(
             [SceneLightPacker.Light(light: light, world: world, localOrigin: .zero, visible: true, id: "light")],
             budget: budget, shadows: true, viewForward: camera.forward,
             shadowContext: SceneLightPacker.ShadowContext(quality: quality, eye: camera.eye, forward: camera.forward,
@@ -311,7 +311,7 @@ final class SceneShadowRenderTests: XCTestCase {
         XCTAssertTrue(shadowPass.waitUntilReady(cube))
         let camera = Self.camera
         func shadows(_ position: SIMD3<Float>) -> SceneShadowFrame {
-            SceneLightPacker.lightingV1(
+            SceneLightPacker.frame(
                 [SceneLightPacker.Light(light: Self.light(.point), world: Self.lightWorld(position: position, direction: SIMD3(1, 0, 0)),
                                         localOrigin: .zero, visible: true, id: "light")],
                 budget: budget, shadows: true, viewForward: camera.forward,
@@ -388,7 +388,7 @@ final class SceneShadowRenderTests: XCTestCase {
         func draw(culling: Bool) throws -> (bytes: [UInt8], instances: Int) {
             shadowPass.cullsViews = culling
             shadowPass.setContent()
-            let shadows = SceneLightPacker.lightingV1(
+            let shadows = SceneLightPacker.frame(
                 [SceneLightPacker.Light(light: Self.light(.point), world: Self.lightWorld(position: light, direction: SIMD3(1, 0, 0)),
                                         localOrigin: .zero, visible: true, id: "light")],
                 budget: budget, shadows: true, viewForward: camera.forward,

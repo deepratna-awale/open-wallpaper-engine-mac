@@ -312,9 +312,13 @@ enum BuiltinUniforms {
 
     private static let textureSuffixes = ["Resolution", "Rotation", "Translation", "MipMapInfo", "Texel"]
 
-    /// `g_Texture{N}{Suffix}` → (N, Suffix).
+    /// `g_Texture{N}{Suffix}` → (N, Suffix); an engine-bound sampler's (`g_TextureShadowAtlasTexel`)
+    /// → (its slot, Suffix).
     fileprivate static func textureUniform(_ name: String) -> (Int, String)? {
         guard name.hasPrefix("g_Texture") else { return nil }
+        if let (engine, suffix) = EngineBoundSampler.builtin(name) {
+            return textureSuffixes.contains(suffix) ? (engine.slot, suffix) : nil
+        }
         let rest = name.dropFirst("g_Texture".count)
         let digits = rest.prefix { $0.isASCII && $0.isNumber }
         guard !digits.isEmpty, let slot = Int(digits) else { return nil }

@@ -62,36 +62,80 @@ final class LightingV1RequireTests: XCTestCase {
         XCTAssertTrue(source.contains("\tconst uint p1 = 2u;\n\tconst uint p2 = 3u;\n\tconst uint p3 = 4u;\n"))
     }
 
-    /// Build 27318331's headers take the soft-shadow lookups' arguments: zeros where only
-    /// `SHADOW_PCSS_ENABLED` reads them, a point light's projection scale from its cube faces'
-    /// field of view, and the directional lookup picks one cascade's transform and fades out at
-    /// the last cascade's edge.
-    func testSoftShadowHeadersGetWEsNewCalls() {
-        let combos = ["LIGHTING": 1, "LIGHTS_SHADOW_MAPPING_QUALITY": 3, "LIGHTS_POINT": 1, "LIGHTS_POINT_SHADOW": 1,
-                      "LIGHTS_SPOT": 1, "LIGHTS_SPOT_SHADOW": 1, "LIGHTS_DIRECTIONAL": 1, "LIGHTS_DIRECTIONAL_SHADOW": 1]
-        let source = LightingV1Require.source(combos: combos, headers: .softShadows)
-        let scale = SceneCamera.perspective(fovDegrees: 92, aspect: 1, near: 1, far: 2).columns.0.x
-        XCTAssertEqual(scale, 1 / tan(46 * .pi / 180), accuracy: 1e-6)
-        XCTAssertTrue(source.contains("CalculateProjectedCoordsPoint(worldPos, g_LPoint_Origin[i].xyz, CAST2(\(String(format: "%.9g", scale))), "), source)
-        XCTAssertTrue(source.contains("PerformPointShadowMapping(projectedCoords, g_LFeature_ShadowPointProjectionTransform[i], g_LFeature_ShadowPointProjection[i], 0.0, CAST2(0.0), CAST3(0.0), CAST3(0.0));"), source)
-        XCTAssertTrue(source.contains("PerformShadowMapping(projectedCoords, g_LFeature_ShadowProjectionTransform[i], CAST4(0.0), 0.0, CAST2(0.0), CAST3(0.0), CAST3(0.0));"), source)
-        XCTAssertTrue(source.contains("\tvec4 uvTransforms = g_LFeature_ShadowProjectionTransform[projectionIndex];\n"), source)
-        XCTAssertTrue(source.contains("PerformDirectionalShadowMapping(projectedCoords1.xyz, uvTransforms, CAST4(0.0), CAST2(0.0), CAST3(0.0), CAST3(0.0))"), source)
-        XCTAssertTrue(source.contains("CalculateLastShadowCascadeFade(projectedCoords3.xy)"), source)
-        XCTAssertFalse(source.contains("mix(g_LFeature_ShadowProjectionTransform"), source)
-        // Unshadowed lights and the declarations are the same for either header.
-        let unshadowed = ["LIGHTING": 1, "LIGHTS_POINT": 2, "LIGHTS_SPOT": 1, "LIGHTS_TUBE": 1, "LIGHTS_DIRECTIONAL": 1]
-        XCTAssertEqual(LightingV1Require.source(combos: unshadowed, headers: .softShadows), LightingV1Require.source(combos: unshadowed))
+    // MARK: - Build 27318331's generator
+
+    private static let clusteredLights = ["uniform vec4 g_LCluster_Origin[32];\n", "uniform vec4 g_LCluster_Color[32];\n",
+                                          "uniform vec4 g_LCluster_Direction[32];\n", "uniform vec4 g_LCluster_Extra[32];\n",
+                                          "uniform mat4 g_LCluster_Projection[8];\n", "uniform vec4 g_LCluster_Counts;\n"]
+
+    /// Without shadows every point, spot and tube light still comes from the list, a cookie
+    /// still projects, and nothing reads a shadow: no shadow projections, no shadow lookup.
+    func testClusteredLightsAreReadFromTheListWithoutShadows() {
+        let source = LightingV1Clustered.source(combos: ["LIGHTING": 1, "LIGHTS_POINT": 4, "LIGHTS_SPOT_SHADOW": 1])
+        for declaration in Self.clusteredLights { XCTAssertTrue(source.contains(declaration), declaration) }
+        XCTAssertTrue(source.contains("\tuint pointSpotCount = uint(g_LCluster_Counts.x);\n\tuint tubeCount = uint(g_LCluster_Counts.y);\n"))
+        XCTAssertTrue(source.contains("\t\tuint lightIndex = pointSpotIndex;\n"))
+        XCTAssertTrue(source.contains("\t\tuint lightIndex = pointSpotCount + tubeIndex;\n"))
+        XCTAssertTrue(source.contains("\t\tif ((lightFlags & 2u) != 0u)\n\t\t{\n"))
+        XCTAssertTrue(source.contains("texSample2DLod(g_TextureLightCookie, projectedCoords.xy, 0.0)"))
+        for shadowOnly in ["g_LCluster_ProjectionTransform", "PerformShadowMapping", "PerformPointShadowMapping",
+                           "shadowWorldPosDx", "g_LDirectional", "g_LFeature", "g_LClusterData", "LIGHTS_POINT"] {
+            XCTAssertFalse(source.contains(shadowOnly), shadowOnly)
+        }
+        XCTAssertEqual(LightingV1Require.source(combos: ["LIGHTING": 1, "LIGHTS_POINT": 4, "LIGHTS_SPOT_SHADOW": 1],
+                                                headers: .clustered), source)
+        XCTAssertEqual(LightingV1Require.source(combos: ["LIGHTING": 0], headers: .clustered), "")
     }
 
-    /// The calls follow the inlined headers: the original ones keep the original calls.
-    func testTheHeadersPickTheCalls() {
+    /// With shadows a light's flags pick its lookup: a spot's projection (4) or a point's cube,
+    /// each with its own transform and projection, and directional light `i` blends cascades
+    /// `3i…3i+2`: the old generator's one-per-light quirk is gone.
+    func testClusteredShadowsLookUpEachLightsProjection() {
+        let source = LightingV1Clustered.source(combos: ["LIGHTING": 1, "LIGHTS_SHADOW_MAPPING_QUALITY": 2,
+                                                         "LIGHTS_DIRECTIONAL": 3, "LIGHTS_DIRECTIONAL_SHADOW": 2])
+        XCTAssertTrue(source.contains("uniform vec4 g_LCluster_ProjectionTransform[8];\nuniform vec4 g_LCluster_PointProjection[8];\n"))
+        XCTAssertTrue(source.contains("uniform vec4 g_LDirectional_Color[3];\nuniform vec4 g_LDirectional_Direction[3];\n"))
+        XCTAssertTrue(source.contains("uniform mat4 g_LFeature_ShadowProjection[6];\n"))
+        XCTAssertTrue(source.contains("uniform vec4 g_LFeature_ShadowParams[6];\n"))
+        XCTAssertTrue(source.contains("\t\tif ((lightFlags & 3u) != 0u)\n"))
+        XCTAssertTrue(source.contains("shadowFactor = PerformShadowMapping(projectedCoords, g_LCluster_ProjectionTransform[projectionIndex], g_LCluster_PointProjection[projectionIndex], lightExtra.w, shadowNoisePosition, projectedCoordsDx, projectedCoordsDy);"))
+        XCTAssertTrue(source.contains("CalculateProjectedCoordsPoint(shadowWorldPos, lightOrigin.xyz, lightDirection.xy, g_LCluster_PointProjection[projectionIndex], g_LCluster_ProjectionTransform[projectionIndex]);"))
+        XCTAssertTrue(source.contains("{\n\tconst uint i = 0u;\n#if SHADOW_PCSS_ACTIVE"))
+        XCTAssertTrue(source.contains("\t\tconst uint p1 = 0u;\n\t\tconst uint p2 = 1u;\n\t\tconst uint p3 = 2u;\n"))
+        XCTAssertTrue(source.contains("\t\tconst uint p1 = 3u;\n\t\tconst uint p2 = 4u;\n\t\tconst uint p3 = 5u;\n"))
+        XCTAssertTrue(source.contains("{\n\tconst uint i = 2u;\n\tlight += ComputePBRLightShadowInfinite(normal, g_LDirectional_Direction[i].xyz, viewVector, color, g_LDirectional_Color[i].rgb, specularTint, ambient, roughness, metallic, 1.0);\n}\n"))
+        XCTAssertFalse(source.contains("ApplyPuppetShadowReceiverBias"))
+        XCTAssertTrue(source.hasSuffix("\treturn light;\n}\n"))
+    }
+
+    /// `PUPPET_VIRTUAL_DEPTH` adds the receiver bias only with shadows, as the shaders' call does
+    /// (`#if PUPPET_VIRTUAL_DEPTH && LIGHTS_SHADOW_MAPPING_QUALITY`); without shadows a directional
+    /// shadow count is ignored too.
+    func testClusteredPuppetBiasNeedsShadows() {
+        let puppet = LightingV1Clustered.source(combos: ["LIGHTING": 1, "LIGHTS_SHADOW_MAPPING_QUALITY": 1, "PUPPET_VIRTUAL_DEPTH": 1,
+                                                         "LIGHTS_DIRECTIONAL": 1, "LIGHTS_DIRECTIONAL_SHADOW": 1])
+        XCTAssertTrue(puppet.hasPrefix(Self.clusteredLights.dropLast().joined()))
+        XCTAssertTrue(puppet.contains("vec3 PerformLighting_V1(vec3 worldPos, vec3 inputShadowWorldPos, float shadowReceiverBias, vec3 color, "))
+        XCTAssertTrue(puppet.contains("\tvec3 shadowWorldPos = inputShadowWorldPos;\n"))
+        XCTAssertTrue(puppet.contains("\tvec3 unbiasedShadowWorldPos = shadowWorldPos;\n{\n\tconst uint i = 0u;"))
+        XCTAssertTrue(puppet.contains("\t\tshadowWorldPos = ApplyPuppetShadowReceiverBias(unbiasedShadowWorldPos, g_LDirectional_Direction[i].xyz, shadowReceiverBias);\n"))
+        let flat = LightingV1Clustered.source(combos: ["LIGHTING": 1, "PUPPET_VIRTUAL_DEPTH": 1,
+                                                       "LIGHTS_DIRECTIONAL": 1, "LIGHTS_DIRECTIONAL_SHADOW": 1])
+        XCTAssertTrue(flat.contains("vec3 PerformLighting_V1(vec3 worldPos, vec3 color, "))
+        XCTAssertFalse(flat.contains("ApplyPuppetShadowReceiverBias"))
+        XCTAssertFalse(flat.contains("g_LFeature_ShadowProjection"))
+        XCTAssertTrue(flat.contains("{\n\tconst uint i = 0u;\n\tlight += ComputePBRLightShadowInfinite("))
+    }
+
+    /// The generator follows the inlined headers: the original ones keep the original generator.
+    func testTheHeadersPickTheGenerator() {
         XCTAssertEqual(LightingV1Require.Headers(text: "float PerformShadowMapping(vec3 projectedCoords, vec4 atlasTransform)\n"), .original)
-        XCTAssertEqual(LightingV1Require.Headers(text: "float PerformDirectionalShadowMapping(vec3 projectedCoords, vec4 atlasTransform, vec4 shadowParams"), .softShadows)
+        XCTAssertEqual(LightingV1Require.Headers(text: "float PerformDirectionalShadowMapping(vec3 projectedCoords, vec4 atlasTransform, vec4 shadowParams"), .clustered)
         let combos = ["LIGHTING": 1, "LIGHTS_SPOT": 1, "LIGHTS_SPOT_SHADOW": 1]
         let text = "float PerformDirectionalShadowMapping(vec3 c) { return 1.0; }\n#require LightingV1\n"
         XCTAssertEqual(ShaderSourceLoader.expandRequires(in: text, combos: combos),
-                       "float PerformDirectionalShadowMapping(vec3 c) { return 1.0; }\n" + LightingV1Require.source(combos: combos, headers: .softShadows) + "\n")
+                       "float PerformDirectionalShadowMapping(vec3 c) { return 1.0; }\n" + LightingV1Clustered.source(combos: combos) + "\n")
+        XCTAssertTrue(ShaderSourceLoader.expandRequires(in: "#require LightingV1\n", combos: combos).contains("g_LSpot_Color"))
     }
 
     // MARK: - The source text
@@ -133,7 +177,9 @@ final class LightingV1RequireTests: XCTestCase {
 
     /// Without a `lightconfig` WE's budget word is 0: a lit material gets every count at 0.
     func testLitMaterialWithoutBudgetGetsZeroCounts() {
-        let combos = SceneEngineCombos(sceneOrtho: false).combos(for: ["LIGHTING": 1])
+        var engine = SceneEngineCombos(sceneOrtho: false)
+        engine.clusteredLighting = false
+        let combos = engine.combos(for: ["LIGHTING": 1])
         XCTAssertEqual(combos, Dictionary(uniqueKeysWithValues: Self.lightNames.map { ($0, 0) }).merging(["REVERSEDEPTH": 1]) { $1 })
     }
 
@@ -151,7 +197,7 @@ final class LightingV1RequireTests: XCTestCase {
     /// One piece girls (`{"tube":4}`), Hinata (`{"spot":1,"spotcookie":1}`) and Moon (`{"point":3}`).
     func testLibraryBudgets() throws {
         func combos(_ budget: WELightConfig) -> [String: Int] {
-            SceneEngineCombos(sceneOrtho: true, lightBudget: budget, shadowQuality: 2).applied(to: ["LIGHTING": 1])
+            Self.perTypeEngine(sceneOrtho: true, budget: budget, quality: 2).applied(to: ["LIGHTING": 1])
         }
         let tubes = combos(WELightConfig(tube: 4))
         XCTAssertEqual(tubes["LIGHTS_TUBE"], 4)
@@ -173,7 +219,7 @@ final class LightingV1RequireTests: XCTestCase {
     /// setting as its quality; the cookie follows either cookie count.
     func testShadowMappingAndCookieFlags() {
         func combos(_ budget: WELightConfig, quality: Int = 3) -> [String: Int] {
-            SceneEngineCombos(sceneOrtho: false, lightBudget: budget, shadowQuality: quality).combos(for: ["LIGHTING": 2])
+            Self.perTypeEngine(sceneOrtho: false, budget: budget, quality: quality).combos(for: ["LIGHTING": 2])
         }
         for budget in [WELightConfig(spot: 1, spotShadow: 1), WELightConfig(point: 1, pointShadow: 1),
                        WELightConfig(directional: 1, directionalShadow: 1)] {
@@ -192,6 +238,37 @@ final class LightingV1RequireTests: XCTestCase {
         XCTAssertNil(folded["LIGHTS_SHADOW_MAPPING"])
         XCTAssertEqual(folded["LIGHTS_COOKIE"], 1)
         XCTAssertEqual(folded["LIGHTS_SPOT_COOKIE"], 1)
+    }
+
+    /// The per-type budget's engine (WE before build 27318331), whatever assets are installed.
+    private static func perTypeEngine(sceneOrtho: Bool, budget: WELightConfig, quality: Int) -> SceneEngineCombos {
+        var engine = SceneEngineCombos(sceneOrtho: sceneOrtho, lightBudget: budget, shadowQuality: quality)
+        engine.clusteredLighting = false
+        return engine
+    }
+
+    /// Build 27318331's engine sets only the directional counts and the shadow quality, the
+    /// quality whether or not a light casts, and none of them where `RECEIVESHADOWS` is 0.
+    func testClusteredEngineCombos() {
+        var engine = SceneEngineCombos(sceneOrtho: false, lightBudget: WELightConfig(point: 3, spot: 2, directional: 2,
+                                                                                     spotShadow: 1, directionalShadow: 1),
+                                       shadowQuality: 3)
+        engine.clusteredLighting = true
+        XCTAssertEqual(engine.combos(for: ["LIGHTING": 1]),
+                       ["LIGHTS_DIRECTIONAL": 2, "LIGHTS_DIRECTIONAL_SHADOW": 1, "LIGHTS_SHADOW_MAPPING_QUALITY": 3,
+                        "REVERSEDEPTH": 1])
+        let unshadowed = engine.combos(for: ["LIGHTING": 1, "RECEIVESHADOWS": 0])
+        XCTAssertEqual(unshadowed["LIGHTS_DIRECTIONAL"], 2)
+        XCTAssertEqual(unshadowed["LIGHTS_DIRECTIONAL_SHADOW"], 0)
+        XCTAssertEqual(unshadowed["LIGHTS_SHADOW_MAPPING_QUALITY"], 0)
+        XCTAssertEqual(engine.combos(for: ["LIGHTING": 1, "RECEIVESHADOWS": 1])["LIGHTS_SHADOW_MAPPING_QUALITY"], 3)
+        XCTAssertNil(engine.combos(for: ["LIGHTING": 0])["LIGHTS_DIRECTIONAL"])
+        var noBudget = SceneEngineCombos(sceneOrtho: false, shadowQuality: 2)
+        noBudget.clusteredLighting = true
+        XCTAssertEqual(noBudget.combos(for: ["LIGHTING": 1])["LIGHTS_SHADOW_MAPPING_QUALITY"], 2)
+        XCTAssertTrue(noBudget.castsShadows)
+        noBudget.shadowQuality = 0
+        XCTAssertFalse(noBudget.castsShadows)
     }
 
     // MARK: - Translation
@@ -224,7 +301,11 @@ final class LightingV1RequireTests: XCTestCase {
             do {
                 let variant = try translator.variant(vertex: vertex, fragment: fragment, combos: combos)
                 _ = try ShaderVariantTests.makePipeline(variant, device: device)
-                if let budget, budget.tube > 0, variant.uniforms?.members["g_LTube_OriginB"]?.count != budget.tube {
+                if engine.clusteredLighting {
+                    if variant.uniforms?.members["g_LCluster_Origin"]?.count != LightingV1Clustered.lightCapacity {
+                        failures.append("\(path): g_LCluster_Origin isn't sized for WE's list")
+                    }
+                } else if let budget, budget.tube > 0, variant.uniforms?.members["g_LTube_OriginB"]?.count != budget.tube {
                     failures.append("\(path): g_LTube_OriginB isn't sized by the budget")
                 }
             } catch {
@@ -235,7 +316,7 @@ final class LightingV1RequireTests: XCTestCase {
     }
 
     /// Every shipped lit shader translates and builds a pipeline under each budget, with the
-    /// light arrays sized by it.
+    /// light arrays sized by it (by WE's list for build 27318331's assets).
     func testLitShadersTranslateUnderEachBudget() throws {
         _ = try Fixtures.assets()
         for (label, budget) in Self.budgets {
@@ -264,7 +345,7 @@ final class LightingV1RequireTests: XCTestCase {
         let text = fragment.text(combos: combos)
         XCTAssertFalse(text.contains("#require"))
         XCTAssertFalse(text.contains("return color * ambient"))
-        XCTAssertTrue(text.contains(LightingV1Require.source(combos: combos)))
+        XCTAssertTrue(text.contains(LightingV1Require.source(combos: combos, headers: .installed)))
         // Only the calls, inside #if LIGHTING, are left (build 27318331 has a second, for puppets).
         let unlit = fragment.text(combos: ["LIGHTING": 0])
         XCTAssertTrue(unlit.contains("PerformLighting_V1("))

@@ -93,6 +93,9 @@ enum SceneLightPacker {
         }.map(\.light)
     }
 
+    /// WE's degrees-to-radians constant (0x140492628), the float nearest π/180.
+    static let radiansPerDegree = Float(Double.pi / 180)
+
     /// Bits 0 (`castshadow`) and 1 (`usecookie`) of the light's flags (0x2c4 & 3).
     static func flags(of light: SceneLight) -> Int {
         (light.castShadow ? 1 : 0) | (light.useCookie ? 2 : 0)
@@ -238,9 +241,9 @@ private struct LightBuffer {
             let index = spotBase + spotCursor[group]
             spotCursor[group] += 1
             write(color, at: index)
-            write(SIMD4(position, cos(light.innerCone * Self.radiansPerDegree)), at: index + budget.spot)
+            write(SIMD4(position, cos(light.innerCone * SceneLightPacker.radiansPerDegree)), at: index + budget.spot)
             // The light's local +X, scale included and not normalised (0x140192e8b).
-            write(SIMD4(world.columns.0.xyz, cos(light.outerCone * Self.radiansPerDegree)), at: index + 2 * budget.spot)
+            write(SIMD4(world.columns.0.xyz, cos(light.outerCone * SceneLightPacker.radiansPerDegree)), at: index + 2 * budget.spot)
             // Only `.x`: the rest keeps whatever the buffer holds.
             write(light.exponent, at: index + 3 * budget.spot, component: 0)
             // The group's projection slot is its cursor, which is the spot's index here.
@@ -394,9 +397,6 @@ private struct LightBuffer {
         guard floats.indices.contains(index) else { return }
         floats[index] = value
     }
-
-    /// WE's degrees-to-radians constant (0x140492628), the float nearest π/180.
-    static let radiansPerDegree = Float(Double.pi / 180)
 }
 
 private extension SIMD4 where Scalar == Float {

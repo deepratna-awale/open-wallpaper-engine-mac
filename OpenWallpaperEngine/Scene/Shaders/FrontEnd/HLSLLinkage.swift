@@ -49,7 +49,7 @@ enum HLSLLinkage {
     struct Result {
         let vertex: String
         let fragment: String
-        /// `g_TextureN` slots the pair samples.
+        /// `g_TextureN` slots the pair samples, and engine-bound samplers' (`EngineBoundSampler`).
         let textureSlots: [Int]
         /// Attribute name → location, for the attributes the vertex stage reads.
         let attributes: [String: Int]
@@ -136,7 +136,10 @@ enum HLSLLinkage {
                 switch declaration.storage {
                 case .uniform:
                     let slot: Int
-                    if name.hasPrefix("g_Texture"), let n = Int(name.dropFirst("g_Texture".count)) {
+                    if let engine = EngineBoundSampler(name: name) {
+                        slot = engine.slot
+                        slots.insert(slot)
+                    } else if name.hasPrefix("g_Texture"), let n = Int(name.dropFirst("g_Texture".count)) {
                         slot = n
                         slots.insert(n)
                     } else {

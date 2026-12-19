@@ -36,6 +36,7 @@ final class SceneLightLiveValuesTests: XCTestCase {
     /// take the script's intensity and `origin.z`.
     func testScriptedIntensityAndOriginZReachTheLegacyArrays() {
         var content = SceneLightingContent()
+        content.settings.clustered = false // the per-type arrays, whatever assets are installed
         content.lights = [legacyPoint(id: "29", intensity: 1, originZ: 588)]
         let script = scripted([.intensity: [1.4], .origin: [100, 500, 650]])
         let lighting = SceneFrameLighting.frame(content, input: input(live: {
@@ -50,6 +51,7 @@ final class SceneLightLiveValuesTests: XCTestCase {
     /// Without a script or timeline the content's light is packed as built.
     func testAnUnscriptedLightKeepsItsBuiltValues() {
         var content = SceneLightingContent()
+        content.settings.clustered = false // the per-type arrays, whatever assets are installed
         content.lights = [legacyPoint(id: "33", intensity: 1.23, originZ: 331)]
         let lighting = SceneFrameLighting.frame(content, input: input(live: {
             $0.live(script: nil, animation: nil, timeline: { _ in nil })
@@ -66,6 +68,7 @@ final class SceneLightLiveValuesTests: XCTestCase {
         tube.intensity = 10
         tube.radius = 500
         var content = SceneLightingContent()
+        content.settings.clustered = false // the per-type arrays, whatever assets are installed
         content.settings.lightConfig = WELightConfig(tube: 1)
         content.lights = [SceneLightObject(id: "5", authored: WESceneLight(kind: .tube), light: tube,
                                            depth: SceneLightDepth(originZ: 250), hasTimelines: true)]
@@ -92,6 +95,7 @@ final class SceneLightLiveValuesTests: XCTestCase {
 final class SceneLightCameraTests: XCTestCase {
     func testTheShakeMovesTheLightsAsItMovesTheLayers() {
         var content = SceneLightingContent()
+        content.settings.clustered = false // the per-type arrays, whatever assets are installed
         var point = SceneLight(kind: .legacyPoint)
         point.intensity = 1
         content.lights = [SceneLightObject(id: "1", authored: WESceneLight(kind: .legacyPoint), light: point,
