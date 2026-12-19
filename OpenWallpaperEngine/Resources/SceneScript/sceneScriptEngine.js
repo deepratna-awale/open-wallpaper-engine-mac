@@ -11,7 +11,7 @@
     const clock = rt.native.engineClock;
     const FRAMETIME = 0, TIME_OF_DAY = 2, SCREEN_RESOLUTION = 3, CANVAS_SIZE = 5,
         CURSOR_WORLD = 7, CURSOR_SCREEN = 10, CURSOR_LEFT_DOWN = 12, IS_SCREENSAVER = 13,
-        IS_RUNNING_IN_EDITOR = 14;
+        IS_RUNNING_IN_EDITOR = 14, PERSPECTIVE_CANVAS_FOV = 15;
 
     function vec2(slot) { return new Vec2(frame[slot], frame[slot + 1]); }
 
@@ -78,6 +78,27 @@
     engine.isWallpaper = function () { return frame[IS_SCREENSAVER] === 0; };
     engine.isScreensaver = function () { return frame[IS_SCREENSAVER] !== 0; };
     engine.openUserShortcut = openUserShortcut;
+
+    // `thisScene.getPerspectiveCanvas()` (undocumented; WE 2.9's Quick Effects use it): an
+    // orthographic scene's perspective camera, the one its `perspective` layers draw through,
+    // and the canvas corners on the plane it frames (wallpaper64.exe 0x140181990, 0x140177660).
+    // The camera sits at distance = (h / 2) / tan(fov / 2) above the canvas centre, so canvas
+    // point (x, y) is world point (x, y, 0). Undefined in a perspective scene.
+    // shortcut: camera parallax, shake and zoom don't move it here (WE offsets the view by them);
+    // add them if a script's geometry needs to follow the parallax.
+    rt.perspectiveCanvas = function () {
+        const fov = frame[PERSPECTIVE_CANVAS_FOV];
+        const width = frame[CANVAS_SIZE], height = frame[CANVAS_SIZE + 1];
+        if (!(fov > 0) || !(width > 0) || !(height > 0)) return undefined;
+        const distance = height / 2 / Math.tan(Math.min(Math.max(fov, 0.1), 179.9) * Math.PI / 360);
+        return {
+            eye: new Vec3(width / 2, height / 2, distance),
+            topLeft: new Vec3(0, height, 0),
+            bottomLeft: new Vec3(0, 0, 0),
+            bottomRight: new Vec3(width, 0, 0),
+            distance: distance
+        };
+    };
     global.engine = engine;
 
     // MARK: renderContext

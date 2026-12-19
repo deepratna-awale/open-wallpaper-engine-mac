@@ -61,6 +61,15 @@ final class SceneScriptModelDataTests: XCTestCase {
                        "Vertex buffer missing.")
         XCTAssertEqual(message("thisScene.createModelData({ shapes: [Object.assign({}, shape, { vertexFormat: ['uv', 'position'] })] })"),
                        "Vertex format in incorrect order.")
+        // WE 2.9's `UV_VEC4` (the Quick Effects fog volume) takes the UV slot, never both.
+        XCTAssertEqual(message("thisScene.createModelData({ shapes: [Object.assign({}, shape, { vertexFormat: ['position', 'uv', 'uvVec4'] })] })"),
+                       "Vertex format in incorrect order.")
+        XCTAssertEqual(message("""
+            thisScene.createModelData({ shapes: [Object.assign({}, shape, { vertexFormat: [IModelData.POSITION, IModelData.UV_VEC4],
+                                                                          vertexBuffer: new Float32Array(21) })] })
+            """), "ok")
+        XCTAssertEqual(SceneScriptModelData.format(["position", "uvVec4"])?.stride, 28, "3 + 4 floats")
+        XCTAssertNil(SceneScriptModelData.format(["position", "uv", "uvVec4"]))
         XCTAssertEqual(message("thisScene.createModelData({ shapes: [Object.assign({}, shape, { material: undefined })] })"),
                        "Material missing.")
         XCTAssertEqual(message("thisScene.createModelData({ shapes: [Object.assign({}, shape, { vertexBuffer: new Float32Array(7) })] })"),

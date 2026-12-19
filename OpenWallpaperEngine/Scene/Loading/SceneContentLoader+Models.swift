@@ -46,7 +46,10 @@ extension SceneContentLoader {
     /// object's `model`); nil (logged) when the token names no data or no shape can draw.
     func buildScriptModel(_ object: SceneModelObject, token: Int, modelData: SceneScriptModelDataStore,
                                   wallpaperDir: URL) -> SceneModelObject? {
-        guard let translator = effectTranslator else { return nil }
+        guard let translator = effectTranslator else {
+            OWELog.error(.script, "createLayer: \(object.name)'s model data can't plan without the shader translator")
+            return nil
+        }
         guard let data = modelData.snapshot(token)?.data else {
             OWELog.error(.script, "createLayer: model data \(token) of \(object.name) doesn't exist")
             return nil
