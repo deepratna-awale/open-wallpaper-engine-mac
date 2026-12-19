@@ -20,7 +20,10 @@ final class EngineBoundSamplerTests: XCTestCase {
         XCTAssertEqual(material.textureSlot, 6)
         XCTAssertEqual(material.defaultTexture, "util/white")
         XCTAssertFalse(material.isEngineBound)
-        let other = ShaderUniformDeclaration(type: "sampler2D", name: "g_TextureShadowAtlasRaw", arrayCount: nil, annotation: [:])
+        let raw = ShaderUniformDeclaration(type: "sampler2D", name: "g_TextureShadowAtlasRaw", arrayCount: nil, annotation: [:])
+        XCTAssertEqual(raw.textureSlot, 13)
+        XCTAssertEqual(raw.defaultTexture, SceneShadowAtlas.name)
+        let other = ShaderUniformDeclaration(type: "sampler2D", name: "g_TextureShadowAtlasDepth", arrayCount: nil, annotation: [:])
         XCTAssertNil(other.textureSlot)
         XCTAssertNil(other.defaultTexture)
     }
