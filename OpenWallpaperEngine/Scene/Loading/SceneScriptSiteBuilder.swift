@@ -125,7 +125,7 @@ struct SceneScriptSiteBuilder {
 
         var scriptUsers: [String: SceneScriptUserReference] = [:]
         let scriptProperties = resolveScriptProperties(node["scriptproperties"], users: &scriptUsers)
-        let objectSlot = object?.id.flatMap(slot)
+        let objectSlot = object.flatMap { slot($0.modelID) }
         let binding = SceneScriptObjectBinding(fieldPath: fieldPath, slot: objectSlot)
 
         var id = "\(wallpaperID)/\(object?.label ?? "scene")/\(fieldPath)"
@@ -239,10 +239,14 @@ struct SceneScriptSiteBuilder {
 private struct SceneScriptSiteObject {
     var index: Int
     var id: Int?
+    /// The id the object model gives it: its own, else its index, as WE's Quick Effects
+    /// projects leave most objects' ids out (`SceneScriptSceneDescriber.objectID`).
+    var modelID: Int
     var label: String
 
     init(index: Int, fields: [String: SceneJSON]) {
         self.index = index
+        modelID = SceneScriptSceneDescriber.objectID(fields, index: index)
         if case .number(let number)? = fields["id"], number.isFinite, number == number.rounded(),
            abs(number) < 1e15 {
             id = Int(number)

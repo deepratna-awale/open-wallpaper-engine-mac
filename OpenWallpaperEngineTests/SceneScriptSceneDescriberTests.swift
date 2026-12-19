@@ -44,6 +44,19 @@ final class SceneScriptSceneDescriberTests: XCTestCase {
         XCTAssertEqual(scene.settings[.bloomstrength], [3])
     }
 
+    /// A particle system's `instanceoverride` control point angles (radians, as scene.json and
+    /// the table have them) start the table, a script-bound one at its authored value.
+    func testControlPointAnglesStartFromTheInstanceOverride() throws {
+        let scene = try describer().scene(try document(#"""
+            {"objects": [{"id": 4, "name": "Rain", "particle": "particles/rain.json",
+                          "instanceoverride": {"controlpointangle0": {"script": "x", "value": "0 0.25 0"},
+                                               "controlpointangle3": "1 2 3"}}]}
+            """#))
+        XCTAssertEqual(scene.objects[0].values[.controlpointangle0], [0, 0.25, 0])
+        XCTAssertEqual(scene.objects[0].values[.controlpointangle3], [1, 2, 3])
+        XCTAssertNil(scene.objects[0].values[.controlpointangle1])
+    }
+
     /// `createLayer(path)`: the path under the script's Workshop item first (RF1), a model becomes
     /// an image object showing it, a particle definition a particle system; nothing when missing.
     func testCreatedLayersFromAssetsAndConfigurations() throws {

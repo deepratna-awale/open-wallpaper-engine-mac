@@ -178,6 +178,11 @@ struct SceneScriptSceneDescriber {
                       let point = components(overrides["controlpoint\(index)"], count: 3) else { continue }
                 description.values[field] = point
             }
+            for index in 0..<8 {
+                guard let field = SceneScriptObjectField(rawValue: "controlpointangle\(index)"),
+                      let angles = components(overrides["controlpointangle\(index)"], count: 3) else { continue }
+                description.values[field] = angles
+            }
         }
         for field in SceneScriptStringField.allCases where field != .name {
             if let text = string(json[field.rawValue]) { description.strings[field] = text }

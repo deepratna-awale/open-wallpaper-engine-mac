@@ -366,10 +366,34 @@ final class SceneScriptModuleCompilerTests: XCTestCase {
         assertCompileError("let a = 1 @@ #;", line: 1, contains: "Invalid or unexpected token")
     }
 
+    /// `export { a as b } from 'M'` (WE's Quick Effects scripts: `export { applyRainAngle as
+    /// applyUserProperties } from 'quickeffects'`) exports the module's binding under the new
+    /// name without binding the old one here; a name the module lacks fails as an import would,
+    /// and the lines after it keep their numbers.
+    func testReexportsANamedExport() throws {
+        // A stand-in module, so the test needs none of WE's jsmodules (CI has no assets).
+        let runtime = try makeRuntime()
+        let module = try compiler.compile("export function mix(a, b, t) { return a + (b - a) * t; }")
+        let factory = try XCTUnwrap(runtime.context.evaluateScript(module.factorySource))
+        runtime.rt.invokeMethod("registerModule", withArguments: ["Blending", factory])
+        let exports = try evaluate("""
+            export { mix as blend } from 'Blending';
+            export function local() { return typeof mix; }
+            export function fails() { throw new Error(); }
+            """, in: runtime)
+        XCTAssertEqual(keys(exports), ["blend", "fails", "local"])
+        XCTAssertEqual(exports.forProperty("blend").call(withArguments: [0, 10, 0.5]).toDouble(), 5)
+        XCTAssertEqual(exports.forProperty("local").call(withArguments: []).toString(), "undefined")
+        XCTAssertEqual(thrownLine(exports.forProperty("fails")), 3)
+        XCTAssertThrowsError(try evaluate("export { nope as update } from 'Blending';", in: runtime)) { error in
+            XCTAssertTrue("\(error)".contains("does not provide an export named 'nope'"), "\(error)")
+        }
+        assertCompileError("export { mix as a } from 'Blending';\nexport let a = 1;", line: 2, contains: "Duplicate export of 'a'")
+    }
+
     func testRejectedModuleForms() {
         assertCompileError("export * from 'WEMath';", line: 1, contains: "re-exports")
         assertCompileError("export * as M from 'WEMath';", line: 1, contains: "re-exports")
-        assertCompileError("\nexport { mix } from 'WEMath';", line: 2, contains: "re-exports")
         assertCompileError("export function update() {\n  return import('WEMath');\n}", line: 2, contains: "dynamic import()")
         assertCompileError("const url = import.meta.url;", line: 1, contains: "import.meta")
         assertCompileError("import * as J from './data.json' with { type: 'json' };", line: 1, contains: "import attributes")

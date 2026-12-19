@@ -11,6 +11,10 @@ enum SceneScriptObjectField: String, CaseIterable {
     case instanceAlpha, instanceSize, instanceCount, instanceSpeed, instanceLifetime, instanceRate, instanceColorn
     case controlpoint0, controlpoint1, controlpoint2, controlpoint3
     case controlpoint4, controlpoint5, controlpoint6, controlpoint7
+    /// `instance.controlpointangle0…7`: each control point's orientation, radians as scene.json
+    /// has them (WE's Quick Effects rain aims its velocity through `controlpointangle0`).
+    case controlpointangle0, controlpointangle1, controlpointangle2, controlpointangle3
+    case controlpointangle4, controlpointangle5, controlpointangle6, controlpointangle7
     /// An image layer's `brightness` (WE's image property table, wallpaper64.exe 0x1401ee520:
     /// a float that multiplies the colour).
     case brightness
@@ -73,6 +77,9 @@ enum SceneScriptObjectField: String, CaseIterable {
         case .controlpoint0, .controlpoint1, .controlpoint2, .controlpoint3,
              .controlpoint4, .controlpoint5, .controlpoint6, .controlpoint7:
             return Layout.controlPoints + 3 * (controlPointIndex ?? 0)
+        case .controlpointangle0, .controlpointangle1, .controlpointangle2, .controlpointangle3,
+             .controlpointangle4, .controlpointangle5, .controlpointangle6, .controlpointangle7:
+            return Layout.controlPointAngles + 3 * (controlPointAngleIndex ?? 0)
         case .brightness: return Layout.brightness
         case .intensity: return Layout.intensity
         case .radius: return Layout.radius
@@ -88,6 +95,8 @@ enum SceneScriptObjectField: String, CaseIterable {
         case .origin, .scale, .color, .backgroundcolor, .controlpoint: return .vec3
         case .controlpoint0, .controlpoint1, .controlpoint2, .controlpoint3,
              .controlpoint4, .controlpoint5, .controlpoint6, .controlpoint7: return .vec3
+        case .controlpointangle0, .controlpointangle1, .controlpointangle2, .controlpointangle3,
+             .controlpointangle4, .controlpointangle5, .controlpointangle6, .controlpointangle7: return .vec3
         case .angles: return .degrees
         case .parallaxDepth, .size: return .vec2
         case .visible, .limitrows, .limitwidth, .opaquebackground, .perspective, .solid, .playing, .rootmotion:
@@ -101,7 +110,9 @@ enum SceneScriptObjectField: String, CaseIterable {
         case .playing: return .state
         case .instanceAlpha, .instanceSize, .instanceCount, .instanceSpeed, .instanceLifetime, .instanceRate,
              .instanceColorn, .controlpoint0, .controlpoint1, .controlpoint2, .controlpoint3,
-             .controlpoint4, .controlpoint5, .controlpoint6, .controlpoint7:
+             .controlpoint4, .controlpoint5, .controlpoint6, .controlpoint7,
+             .controlpointangle0, .controlpointangle1, .controlpointangle2, .controlpointangle3,
+             .controlpointangle4, .controlpointangle5, .controlpointangle6, .controlpointangle7:
             return .instance
         default: return .layer
         }
@@ -168,6 +179,11 @@ enum SceneScriptObjectField: String, CaseIterable {
     private var controlPointIndex: Int? {
         guard rawValue.hasPrefix("controlpoint") else { return nil }
         return Int(rawValue.dropFirst("controlpoint".count))
+    }
+
+    private var controlPointAngleIndex: Int? {
+        guard rawValue.hasPrefix("controlpointangle") else { return nil }
+        return Int(rawValue.dropFirst("controlpointangle".count))
     }
 
     /// The list `objects-layers.js` builds accessors from.

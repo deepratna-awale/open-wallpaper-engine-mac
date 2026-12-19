@@ -4,12 +4,13 @@ import Foundation
 /// turn the module into a plain function body (`SceneScriptModuleLayout`). Everything else is left
 /// to JavaScriptCore, which parses the result for real.
 ///
-/// Accepted: every static ES module form except re-exports: `import 'M'`, `import D`,
+/// Accepted: every static ES module form except `export * from`: `import 'M'`, `import D`,
 /// `import * as X`, `import { a as b }` and their combinations; `export` before `var`/`let`/
 /// `const` (with destructuring), `function`, `async function`, `function*` and `class`;
-/// `export { a as b }`; `export default` of a declaration or an expression.
+/// `export { a as b }` and `export { a as b } from 'M'`; `export default` of a declaration or an
+/// expression.
 ///
-/// Rejected with `SceneScriptCompileError`: re-exports (`export … from`), dynamic `import()`,
+/// Rejected with `SceneScriptCompileError`: `export * from`, dynamic `import()`,
 /// `import.meta`, import attributes, a top-level `return`, duplicate exports, and statements that
 /// don't start where a statement can. WE's modules (`WEMath`, `WEVector`, `WEColor`) export only
 /// plain names, so nothing a WE script can use is lost.
@@ -176,7 +177,7 @@ struct SceneScriptModuleScanner {
 
     private mutating func scanExportList(_ start: Int) throws -> Int {
         var index = start + 2
-        var entries: [(name: String, local: String)] = []
+        var entries: [(name: String, local: String, imported: String)] = []
         while true {
             let local = try token(index)
             if local.isPunctuator("}") { break }
@@ -189,7 +190,8 @@ struct SceneScriptModuleScanner {
                 name = alias.kind == .string ? SceneScriptStringLiteral.value(of: alias.text) : alias.text
                 index += 2
             }
-            entries.append((name: name, local: local.kind == .string ? "" : local.text))
+            entries.append((name: name, local: local.kind == .string ? "" : local.text,
+                            imported: local.kind == .string ? SceneScriptStringLiteral.value(of: local.text) : local.text))
             let separator = try token(index)
             if separator.isPunctuator(",") {
                 index += 1
@@ -199,7 +201,7 @@ struct SceneScriptModuleScanner {
         }
         index += 1
         if index < tokens.count, tokens[index].isIdentifier("from") {
-            throw error("re-exports (export { … } from …) are not supported", tokens[index])
+            return try scanReexport(start, from: index, entries: entries)
         }
         for entry in entries {
             guard !entry.local.isEmpty, !SceneScriptSyntax.reservedWords.contains(entry.local) else {
@@ -209,6 +211,26 @@ struct SceneScriptModuleScanner {
         }
         let end = try endOfStatement(index)
         layout.edits.append(.blank(tokens[start].range.lowerBound..<tokens[end - 1].range.upperBound, separator: true))
+        return end
+    }
+
+    /// `export { a as b } from 'M'` (WE's Quick Effects scripts re-export `quickeffects`'
+    /// callbacks): an import of each name under a hidden binding, exported under its new name.
+    /// The re-exported names are not bindings of this module, as in ES.
+    private mutating func scanReexport(_ start: Int, from: Int,
+                                       entries: [(name: String, local: String, imported: String)]) throws -> Int {
+        let specifier = try token(from + 1)
+        guard specifier.kind == .string else { throw unexpected(specifier) }
+        var entry = SceneScriptModuleLayout.Import(specifier: SceneScriptStringLiteral.value(of: specifier.text), namespace: nil,
+                                                   line: tokens[start].line)
+        for item in entries {
+            let hidden = "__oweReexport\(layout.imports.count)_\(entry.bindings.count)"
+            entry.bindings.append((imported: item.imported, local: hidden))
+            try addExport(item.name, local: hidden, at: tokens[start])
+        }
+        let end = try endOfStatement(from + 2)
+        layout.edits.append(.blank(tokens[start].range.lowerBound..<tokens[end - 1].range.upperBound, separator: true))
+        layout.imports.append(entry)
         return end
     }
 
