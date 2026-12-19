@@ -31,17 +31,23 @@ struct ShaderUniformDeclaration: @unchecked Sendable {
     var componentCombos: [String] {
         (annotation["components"] as? [Any] ?? []).map { ($0 as? [String: Any])?["combo"] as? String ?? "" }
     }
-    /// `util/noise` etc.: what fills the slot when nothing else does.
-    var defaultTexture: String? { annotation["default"] as? String }
+    /// `util/noise` etc.: what fills the slot when nothing else does; an engine-bound sampler's
+    /// texture (`EngineBoundSampler`) when it names none.
+    var defaultTexture: String? {
+        annotation["default"] as? String ?? (isSampler ? EngineBoundSampler(name: name)?.texture : nil)
+    }
     /// `"formatcombo": true`: the engine sets `TEX<n>FORMAT` to the format of the slot's texture.
     var isFormatCombo: Bool { (annotation["formatcombo"] as? NSNumber)?.boolValue == true }
     var isSampler: Bool { type.hasPrefix("sampler") }
 
-    /// `g_TextureN` → N.
+    /// `g_TextureN` → N; an engine-bound sampler (`g_TextureShadowAtlas`) → its fixed slot.
     var textureSlot: Int? {
         guard isSampler, name.hasPrefix("g_Texture") else { return nil }
+        if let engine = EngineBoundSampler(name: name) { return engine.slot }
         return Int(name.dropFirst("g_Texture".count))
     }
+    /// A sampler the engine binds by name (`EngineBoundSampler`), which WE's editor doesn't list.
+    var isEngineBound: Bool { isSampler && EngineBoundSampler(name: name) != nil }
 }
 
 extension ShaderUniformDeclaration {

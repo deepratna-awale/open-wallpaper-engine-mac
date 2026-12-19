@@ -168,7 +168,8 @@ final class ParticleEditingModelTests: XCTestCase {
         try Data(#"""
         {"name": "ui_editor_preset_rain_title", "options": {"droplistOptions": [{"label": "ui_rain_1", "value": 0}]},
          "variants": [{"objects": [{"name": "Rain perspective", "particle": "particles/rain.json", "origin": "0 100 0"}],
-                       "dependencies": ["materials/presets/rain.json", "particles/rain.json", {"x": 1}]}]}
+                       "dependencies": ["materials/presets/rain.json", "particles/rain.json", {"x": 1}],
+                       "preview": "previewrain/project.json"}]}
         """#.utf8).write(to: folder.appending(path: "preset.json"))
         try Data(#"{"material": "materials/presets/rain.json", "maxcount": 9, "emitter": [], "children": [{"name": "particles/rain.json"}]}"#.utf8)
             .write(to: folder.appending(path: "particles/rain.json"))
@@ -181,6 +182,7 @@ final class ParticleEditingModelTests: XCTestCase {
         XCTAssertEqual(preset.title, "Rain")
         XCTAssertEqual(preset.variants.first?.title, "ui_rain_1", "an untranslated label as written")
         XCTAssertEqual(preset.variants.first?.dependencies, ["materials/presets/rain.json", "particles/rain.json"])
+        XCTAssertEqual(preset.variants.first?.preview, "previewrain/project.json", "WE's own preview of the variant")
 
         let id = try XCTUnwrap(model.addPreset(preset, variant: try XCTUnwrap(preset.variants.first), actionName: "Add Rain"))
         let path = try XCTUnwrap(model.particlePath(of: id))

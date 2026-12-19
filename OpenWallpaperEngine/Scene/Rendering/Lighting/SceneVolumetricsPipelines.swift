@@ -104,7 +104,7 @@ final class SceneVolumetricsPipelines: @unchecked Sendable {
             _ = pipeline(light.front, color: buffer, raster: .nearFaces)
             _ = pipeline(light.fullscreen, color: buffer, raster: .everything)
         }
-        for pass in [plan.blurH, plan.blurV].compactMap({ $0 }) { _ = pipeline(pass, color: buffer, raster: .everything) }
+        for pass in [plan.blurH, plan.blurV, plan.blurDepthAware].compactMap({ $0 }) { _ = pipeline(pass, color: buffer, raster: .everything) }
         _ = pipeline(plan.combine, color: sceneFormat, raster: .everything)
     }
 

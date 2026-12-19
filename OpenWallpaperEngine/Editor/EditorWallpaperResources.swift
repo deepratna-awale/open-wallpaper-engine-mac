@@ -214,7 +214,8 @@ final class EditorWallpaperResources {
             for stage in ShaderStage.allCases {
                 guard let source = try? loader.load(shader, stage: stage) else { continue }
                 for sampler in source.samplers {
-                    guard let slot = sampler.textureSlot, slot > 0, !bound.contains(slot), sampler.annotation["hidden"] as? Bool != true,
+                    guard let slot = sampler.textureSlot, slot > 0, !sampler.isEngineBound, !bound.contains(slot),
+                          sampler.annotation["hidden"] as? Bool != true,
                           !slots.contains(where: { $0.pass == pass && $0.slot == slot }) else { continue }
                     let label = sampler.annotation["label"] as? String ?? sampler.name
                     let mode = (sampler.annotation["mode"] as? String)?.lowercased()

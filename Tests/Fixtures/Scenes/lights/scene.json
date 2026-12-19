@@ -64,6 +64,7 @@
 			"id": 116,
 			"intensity": 10.0,
 			"light": "ltube",
+			"volumetricsscattering": 0.8,
 			"name": "",
 			"origin": "641.74176 -45.93243 250.00000",
 			"parallaxDepth": "0.00000 0.00000",

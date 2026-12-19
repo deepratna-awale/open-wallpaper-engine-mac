@@ -136,10 +136,12 @@ final class SceneFogTests: XCTestCase {
         let x = 2 * (Float(column) + 0.5) / Float(buffer.width) - 1
         let y = 2 * (Float(row) + 0.5) / Float(buffer.height) - 1
         let depths = try XCTUnwrap(VolumetricsReference.depths(of: mesh, transform: transform, x: x, y: y))
+        let scatters = try BuiltinShader.reads("CalculateVolumetricsScattering", in: "volumetricsfront")
         let expected = VolumetricsReference.march(volume, point: true, viewProjection: viewProjection, x: x, y: y,
-                                                  near: depths.max, far: depths.min, quality: 3, fog: fog, eye: camera.eye)
+                                                  near: depths.max, far: depths.min, quality: 3, scatters: scatters,
+                                                  fog: fog, eye: camera.eye)
         let unfogged = VolumetricsReference.march(volume, point: true, viewProjection: viewProjection, x: x, y: y,
-                                                  near: depths.max, far: depths.min, quality: 3)
+                                                  near: depths.max, far: depths.min, quality: 3, scatters: scatters)
         XCTAssertLessThan(expected.z, unfogged.z * 0.9, "the fog dims the march")
         let i = (row * buffer.width + column) * 4
         for channel in 0..<3 {

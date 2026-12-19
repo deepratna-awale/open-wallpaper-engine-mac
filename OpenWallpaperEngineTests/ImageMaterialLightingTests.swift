@@ -50,14 +50,17 @@ final class ImageMaterialLightingTests: XCTestCase {
 
     // MARK: - Plans
 
-    /// `LIGHTING` draws through its material now, with the budget's `LIGHTS_*` combos.
+    /// `LIGHTING` draws through its material now, with the engine's `LIGHTS_*` combos: every
+    /// type's count from the budget, or only the directional one for build 27318331's assets,
+    /// whose other lights come from one list.
     func testLightingPlansWithTheEngineLightCombos() throws {
         let plan = try XCTUnwrap(try builder().build(materialPath: "materials/lit.json", colorBlendMode: nil))
         let combos = try XCTUnwrap(plan.pass.variant?.combos)
+        let perType = LightingV1Require.Headers.installed == .original
         XCTAssertEqual(combos["LIGHTING"], 1)
-        XCTAssertEqual(combos["LIGHTS_POINT"], 1)
-        XCTAssertEqual(combos["LIGHTS_SPOT"], 1)
-        XCTAssertEqual(combos["LIGHTS_TUBE"], 1)
+        XCTAssertEqual(combos["LIGHTS_POINT"], perType ? 1 : nil)
+        XCTAssertEqual(combos["LIGHTS_SPOT"], perType ? 1 : nil)
+        XCTAssertEqual(combos["LIGHTS_TUBE"], perType ? 1 : nil)
         XCTAssertEqual(combos["LIGHTS_DIRECTIONAL"], 1)
         XCTAssertEqual(combos["SCENE_ORTHO"], 1)
         XCTAssertNil(combos["LIGHTS_SHADOW_MAPPING"])
@@ -146,7 +149,7 @@ final class ImageMaterialLightingTests: XCTestCase {
     /// Without `lightconfig` WE's budget is 0: the layer is its albedo times the ambient colour.
     func testAmbientOnlyIsTheAlbedoTimesTheAmbient() throws {
         let plan = try XCTUnwrap(try builder(budget: nil).build(materialPath: "materials/lit.json", colorBlendMode: nil))
-        XCTAssertEqual(plan.pass.variant?.combos["LIGHTS_POINT"], 0)
+        XCTAssertEqual(plan.pass.variant?.combos["LIGHTS_DIRECTIONAL"], 0)
         let quad = SceneQuadGeometry(center: Self.sceneSize / 2, axisX: SIMD2(Self.sceneSize.x, 0), axisY: SIMD2(0, Self.sceneSize.y))
         let pixels = try draw(plan, quad: quad, lights: [])
         for (x, y) in Self.samples {
@@ -350,7 +353,7 @@ final class ImageMaterialLightingTests: XCTestCase {
             case .legacyPoint: break
             }
         }
-        return SceneLightPacker.lightingV1(entries, budget: budget, shadows: true, viewForward: SIMD3(0, 0, -1))
+        return SceneLightPacker.frame(entries, budget: budget, shadows: true, viewForward: SIMD3(0, 0, -1), shadowContext: nil).arrays
     }
 
     private func assertMatches(_ pixels: [Float], surface: (SIMD3<Float>) -> LightingReference.Surface,

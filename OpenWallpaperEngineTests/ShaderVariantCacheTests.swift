@@ -83,6 +83,9 @@ final class ShaderVariantCacheTests: XCTestCase {
         // Headers keep the `#if` they're included under, `HINT_LOOP`, and an effect's own shaders
         // folder for its includes (18), recorded on WE build 27318331's assets.
         18: "1e0be81873d89e381467c73b443b2fa059f672d3f8074e94babaa45d0eac5193",
+        // `SHADERVERSION` 82, the named shadow atlas and cookie and the clustered `LightingV1`
+        // (19) leave this corpus's output as it was.
+        19: "1e0be81873d89e381467c73b443b2fa059f672d3f8074e94babaa45d0eac5193",
     ]
 
     /// Fails when translated output changes without a `revision` bump, which would let users keep

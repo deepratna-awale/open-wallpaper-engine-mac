@@ -32,10 +32,10 @@ final class ParticleShadowAtlasTests: XCTestCase {
                                       flags: 0, baseTexture: .image(NSImage()), spriteSheet: nil)
         let stages = built.stages.filter { $0.geometry == .emulated(vertexCount: 6) }
         let stage = try XCTUnwrap(stages.first)
-        XCTAssertEqual(stage.variant.combos["LIGHTS_SHADOW_MAPPING"], 1)
-        guard case .fbo(SceneShadowAtlas.name)? = stage.textures[4] else {
-            return XCTFail("g_Texture4 is the frame's shadow atlas: \(String(describing: stage.textures[4]))")
-        }
+        XCTAssertEqual(stage.variant.combos["LIGHTS_SHADOW_MAPPING_QUALITY"], 4)
+        // g_Texture4 before SHADERVERSION 70, g_TextureShadowAtlas after: found by name either way.
+        XCTAssertTrue(stage.textures.values.contains { if case .fbo(SceneShadowAtlas.name) = $0 { true } else { false } },
+                      "the frame's shadow atlas: \(stage.textures)")
         let plan = ParticleMaterialPlan(materialPath: built.materialPath, shader: built.shader, format: built.format,
                                         blending: built.blending, stages: [stage], trailLengths: built.trailLengths,
                                         spriteSheet: nil)

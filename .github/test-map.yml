@@ -87,6 +87,7 @@ groups:
     - "BuiltinUniform*"
     - "WE*"
     - "Shader*"
+    - "EngineBound*"
     - "GLSL*"
     - "InProcessShader*"
     - "FailedShader*"

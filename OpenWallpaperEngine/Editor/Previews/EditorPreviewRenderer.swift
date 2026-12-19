@@ -173,14 +173,16 @@ final class EditorPreviewRenderer {
 
     /// A particle system's loop. Its lead-in and loop each hold a whole cycle of its systems
     /// (`EditorPreviewScene.particleTiming`), so a burst after a launch is seen. A 2D one is first
-    /// run zoomed out (`probeFraming`) to find where it draws, then framed on that.
+    /// run zoomed out (`probeFraming`) to find where it draws, then framed on that; a preset with
+    /// WE's own preview plays that, framed as WE frames it.
     private func renderParticles(_ subject: EditorPreviewSubject, folder: URL, to outputBase: URL) async throws -> URL {
-        let probeFraming = subject.is3D ? EditorPreviewScene.particleFraming : EditorPreviewScene.probeFraming
+        let ownPreview = EditorPreviewFolder.wePreview(of: subject) != nil
+        let probeFraming = subject.is3D || ownPreview ? EditorPreviewScene.particleFraming : EditorPreviewScene.probeFraming
         var session = try await start(subject, framing: probeFraming, folder: folder)
         let timing = EditorPreviewScene.particleTiming(cycle: EditorPreviewFolder.particleCycleSeconds(in: folder))
         let leadIn = Int((timing.leadIn * Double(Self.particleFrameRate)).rounded())
         let frames = Int((timing.loop * Double(Self.particleFrameRate)).rounded())
-        if !subject.is3D {
+        if !subject.is3D, !ownPreview {
             var bounds = EditorPreviewScene.ContentBounds(pixelWidth: session.pixelSize.x, pixelHeight: session.pixelSize.y)
             for index in 1...(leadIn + frames) {
                 let capture = index % Self.probeStride == 0

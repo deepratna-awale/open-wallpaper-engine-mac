@@ -16,6 +16,8 @@ enum SceneLightDefaults {
     static let controlPoint = SIMD3<Float>(2, 0, 0)
     static let density: Float = 2
     static let volumetricsExponent: Float = 1
+    /// What a light's volume scatters of its colour (build 27428392: 0x14028d327, its field 0x31c).
+    static let volumetricsScattering: Float = 0.5
     static let cascadeDistances = SIMD3<Float>(3, 10, 100)
     static let lightSourceSize: Float = 0
     /// The texture of a `usecookie` light that names none, or an empty one (0x14025d1b7).
@@ -39,6 +41,7 @@ struct SceneLight: Equatable {
     var castVolumetrics = false
     var density = SceneLightDefaults.density
     var volumetricsExponent = SceneLightDefaults.volumetricsExponent
+    var volumetricsScattering = SceneLightDefaults.volumetricsScattering
     /// `cascadedistance0/1/2`: a directional light's shadow cascades.
     var cascadeDistances = SceneLightDefaults.cascadeDistances
     var lightSourceSize = SceneLightDefaults.lightSourceSize
@@ -72,6 +75,7 @@ struct SceneLight: Equatable {
         castVolumetrics = flag(.castvolumetrics)
         density = float(.density, SceneLightDefaults.density)
         volumetricsExponent = float(.volumetricsexponent, SceneLightDefaults.volumetricsExponent)
+        volumetricsScattering = float(.volumetricsscattering, SceneLightDefaults.volumetricsScattering)
         cascadeDistances = SIMD3(float(.cascadedistance0, SceneLightDefaults.cascadeDistances.x),
                                  float(.cascadedistance1, SceneLightDefaults.cascadeDistances.y),
                                  float(.cascadedistance2, SceneLightDefaults.cascadeDistances.z))

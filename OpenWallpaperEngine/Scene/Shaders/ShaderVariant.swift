@@ -53,7 +53,7 @@ enum ShaderVariantError: Error, CustomStringConvertible {
 /// (`ShaderSourceMemo`) is thread-safe. Materials are planned through it from several queues.
 final class ShaderVariantTranslator: @unchecked Sendable {
     /// Bump whenever translated output for the same input can change.
-    static let revision = 18
+    static let revision = 19
 
     let compiler: ShaderCompiler
     /// Root of the disk cache; variants go into its `generationDirectory`.

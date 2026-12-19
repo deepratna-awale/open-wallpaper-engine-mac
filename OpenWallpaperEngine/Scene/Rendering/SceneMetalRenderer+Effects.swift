@@ -171,6 +171,7 @@ extension SceneMetalRenderer {
         context.mipMappedFrameBuffer = mipMappedTarget
         context.layerComposite = { [unowned self] id in self.layerComposites[id] }
         context.planarReflection = frameReflection
+        context.shadowAtlas = frameShadowAtlas
         context.systemTexture = { [unowned self] kind in self.systemTexture(kind) }
         context.effectTextureProjection = EffectGraphRenderer.effectTextureProjection(quad: draw.quad, sceneSize: sceneSize)
         context.layerModelMatrix = draw.placement?.world ?? BuiltinPassContext.layerModelMatrix(draw.world)

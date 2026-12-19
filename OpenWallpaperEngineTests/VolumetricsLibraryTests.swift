@@ -151,11 +151,12 @@ final class VolumetricsLibraryTests: XCTestCase {
         return weighted / max(sum, 1)
     }
 
-    /// Against WE itself (2.8.0.42 on Windows, 1920×1080, post-processing enabled): the mean of
-    /// the frame over x 300–700, y 0–400, where Hinata's spot throws its wedge from the top left,
-    /// is 15.4 with volumetrics disabled and 40.2, 40.4 and 40.3 at low, medium and high. The tiers
-    /// change blur and resolution, not brightness. This settles the light's rotation order
-    /// (test-risks LR4): the other order, `Rx·Ry·Rz`, gives about 50.
+    /// Against WE itself (2.9.0.50, Steam build 27428392, on Windows, 1920×1080, post-processing
+    /// enabled): the mean of the frame over x 300–700, y 0–400, where Hinata's spot throws its
+    /// wedge from the top left, is 15.0 with volumetrics disabled and 24.8, 24.9 and 24.8 at low,
+    /// medium and high. The tiers change blur and resolution, not brightness. The wedge's light is
+    /// the light's colour times its default `volumetricsscattering` (0.5); without it the wedge
+    /// is about 34. (2.8.0.42 gave 40.2; its light had no scattering and its combine added.)
     ///
     /// Measured once the renderer has drawn a complete frame (every pipeline, the volumetrics'
     /// too, landed) and the volume with it: a frame drawn while the volumes' pipelines compile
@@ -164,7 +165,7 @@ final class VolumetricsLibraryTests: XCTestCase {
         _ = try Fixtures.assets()
         let (directory, project) = try wallpaper("3352730400")
         defer { Fixtures.removeStoredSettings(for: directory) }
-        let expected: [(GSLightingQuality, Double)] = [(.disabled, 15.4), (.low, 40.2), (.medium, 40.4), (.high, 40.3)]
+        let expected: [(GSLightingQuality, Double)] = [(.disabled, 15.0), (.low, 24.8), (.medium, 24.9), (.high, 24.8)]
         for (quality, mean) in expected {
             let model = SceneContentLoader(wallpaper: WEWallpaper(using: project, where: directory))
             var settings = SceneRenderSettings()

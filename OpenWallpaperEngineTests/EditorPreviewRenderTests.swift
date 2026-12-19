@@ -76,10 +76,13 @@ final class EditorPreviewRenderTests: XCTestCase {
         XCTAssertLessThanOrEqual(duration, loop.upperBound + 0.1)
         let decoded = try await firstFrame(of: url)
         let frame = try XCTUnwrap(decoded)
-        XCTAssertEqual(frame.width, EditorPreviewScene.particleFrame.pixelWidth)
+        // WE's own preview of the variant, at its size, when it ships one (`testAPresetWithWEsPreviewPlaysIt`);
+        // otherwise a generated scene framed on what it draws.
+        let wePreview = EditorPreviewFolder.wePreview(of: item.previewSubject)
+        XCTAssertEqual(frame.width, wePreview?.frame.pixelWidth ?? EditorPreviewScene.particleFrame.pixelWidth)
         var bounds = EditorPreviewScene.ContentBounds(pixelWidth: frame.width, pixelHeight: frame.height)
         bounds.add(frame)
-        if let content = bounds.rect() {
+        if wePreview == nil, let content = bounds.rect() {
             let centreX: Double = Double(content.midX) / Double(frame.width)
             let centreY: Double = Double(content.midY) / Double(frame.height)
             XCTAssertEqual(centreX, 0.5, accuracy: 0.25, "framed on what it draws")
@@ -122,35 +125,65 @@ final class EditorPreviewRenderTests: XCTestCase {
         try assertCentred(frames, within: 0.25)
     }
 
-    func testAFirePresetIsFramedOnItsFlame() async throws {
-        let frames = try await presetFrames(prefix: "preset:fire/")
+    /// WE's torch preview stands the torch near the bottom of its tile (`previewtorch`, origin
+    /// 130, 20 of 256) so the flame rises up it: the flame burns in every frame, centred across
+    /// the tile and in its lower part, where WE puts it.
+    func testAFirePresetPlaysWEsTorchPreview() async throws {
+        let frames = try await presetFrames(prefix: "preset:fire/0")
         let coverage: [Double] = frames.map(contentShare)
-        XCTAssertGreaterThan(coverage.min() ?? 0, Self.flameShare, "the flame fills the tile: \(coverage)")
-        for frame in frames { try assertCentred([frame], within: 0.15) }
+        XCTAssertGreaterThan(coverage.min() ?? 0, Self.torchShare, "the flame burns in every frame: \(coverage)")
+        for frame in frames {
+            let centre = try XCTUnwrap(contentCentre(frame), "a flame is drawn")
+            XCTAssertEqual(centre.x, 130.3 / 256, accuracy: 0.1, "across the tile, as WE places the torch")
+            XCTAssertGreaterThan(centre.y, 0.5, "in the tile's lower part (from the top)")
+        }
     }
 
-    func testALightningLoopIsFramedOnTheStrikesItShows() async throws {
+    /// A preset variant with WE's own preview (`preview` in `preset.json`) plays that scene at
+    /// its size, as WE's preset browser does, rather than a scene framed on what it draws.
+    func testAPresetWithWEsPreviewPlaysIt() async throws {
+        let assets = try Fixtures.assets()
+        let catalog = ParticleCatalog.load(assetsDirectory: assets, translate: { _ in nil })
+        guard let item = catalog.items.first(where: { $0.id.hasPrefix("preset:lightning/") }) else {
+            throw XCTSkip("the assets have no lightning preset")
+        }
+        let preview = try XCTUnwrap(EditorPreviewFolder.wePreview(of: item.previewSubject), "lightning ships previews")
+        XCTAssertEqual(preview.frame, EditorPreviewScene.Frame(width: 256, height: 256, pixelWidth: 256, pixelHeight: 256))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: preview.folder.appending(path: "scene.json").path))
+        let frames = try await renderedFrames(of: item.previewSubject, assets: assets)
+        XCTAssertEqual(frames.first.map { [$0.width, $0.height] }, [256, 256])
+        XCTAssertNil(EditorPreviewFolder.wePreview(of: .particleSystem(path: "particles/x.json", is3D: false)))
+    }
+
+    /// WE's lightning previews hold the cloud in the middle of the tile (origin 128, 128), and
+    /// their strikes show: some frame of each loop draws a strike, and the loop's strikes together
+    /// are centred. WE's own scene lets a strike reach the tile's edge.
+    func testALightningPreviewShowsItsStrikes() async throws {
         for prefix in ["preset:lightning/0", "preset:lightning/1"] {
             let frames = try await presetFrames(prefix: prefix)
-            // Every strike of the loop, together: centred, and in frame (not cut at an edge).
+            let coverage: [Double] = frames.map(contentShare)
+            XCTAssertGreaterThan(coverage.max() ?? 0, Self.strikeShare, "\(prefix): a strike shows: \(coverage)")
             try assertCentred(frames, within: 0.2)
-            for (index, frame) in frames.enumerated() {
-                var bounds = EditorPreviewScene.ContentBounds(pixelWidth: frame.width, pixelHeight: frame.height)
-                bounds.add(frame)
-                guard let drawn = bounds.rect(trim: 0.002) else { continue }
-                let inner = CGRect(x: 1, y: 1, width: frame.width - 2, height: frame.height - 2)
-                XCTAssertTrue(inner.contains(drawn), "\(prefix) frame \(index): the strike stays inside the frame, \(drawn)")
-            }
         }
+    }
+
+    /// The centre of what `frame` draws, as a share of its size from the top left; nil for an
+    /// empty frame.
+    private func contentCentre(_ frame: CGImage) -> CGPoint? {
+        var bounds = EditorPreviewScene.ContentBounds(pixelWidth: frame.width, pixelHeight: frame.height)
+        bounds.add(frame)
+        return bounds.rect().map { CGPoint(x: $0.midX / Double(frame.width), y: $0.midY / Double(frame.height)) }
     }
 
     // MARK: Preview content
 
     /// The share of the shake's frame differing from the plain card (a channel 48 of 255 apart).
     static let shakeShare = 0.14
-    /// The share of a firework's fullest frame, and of a fire's every frame, that draws.
+    /// The share of a firework's fullest frame, of WE's torch preview's every frame and of a
+    /// lightning preview's fullest frame that draws.
     static let burstShare = 0.012
-    static let flameShare = 0.05
+    static let torchShare = 0.02
+    static let strikeShare = 0.005
 
     /// The first variant of the preset whose catalog id starts with `prefix`, rendered.
     private func presetFrames(prefix: String) async throws -> [CGImage] {
@@ -201,11 +234,16 @@ final class EditorPreviewRenderTests: XCTestCase {
     /// (`EditorPreviewScene.particleBackground`, 13 13 18 of 255) by more than 6.
     private func contentShare(_ frame: CGImage) -> Double {
         guard let pixels = rgba(frame, width: frame.width, height: frame.height) else { return 0 }
+        // The background is the frame's commonest colour: the generated scene's dark one, or the
+        // clear colour of WE's own preset preview.
+        var counts: [[UInt8]: Int] = [:]
+        for index in stride(from: 0, to: pixels.count, by: 4) { counts[Array(pixels[index..<(index + 3)]), default: 0] += 1 }
+        let background = counts.max { $0.value < $1.value }?.key ?? [0, 0, 0]
         var drawn = 0
         for index in stride(from: 0, to: pixels.count, by: 4) {
-            let red: Int = abs(Int(pixels[index]) - 13)
-            let green: Int = abs(Int(pixels[index + 1]) - 13)
-            let blue: Int = abs(Int(pixels[index + 2]) - 18)
+            let red: Int = abs(Int(pixels[index]) - Int(background[0]))
+            let green: Int = abs(Int(pixels[index + 1]) - Int(background[1]))
+            let blue: Int = abs(Int(pixels[index + 2]) - Int(background[2]))
             if max(red, green, blue) > 6 { drawn += 1 }
         }
         return Double(drawn) / Double(frame.width * frame.height)
