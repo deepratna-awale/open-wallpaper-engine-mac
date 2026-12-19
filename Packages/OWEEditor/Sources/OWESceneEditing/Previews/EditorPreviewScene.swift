@@ -17,6 +17,13 @@ public enum EditorPreviewScene {
         public var height: Int
         public var pixelWidth: Int
         public var pixelHeight: Int
+
+        public init(width: Int, height: Int, pixelWidth: Int, pixelHeight: Int) {
+            self.width = width
+            self.height = height
+            self.pixelWidth = pixelWidth
+            self.pixelHeight = pixelHeight
+        }
     }
 
     /// The test card's size (`EditorPreviewTestCard.png`), and the effect preview's.
