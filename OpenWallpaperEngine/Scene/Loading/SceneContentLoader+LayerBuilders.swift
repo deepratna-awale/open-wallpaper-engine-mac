@@ -93,8 +93,11 @@ extension SceneContentLoader {
         }
         if let model = resolved.model {
             // The renderer keys it by the id the script gave it.
+            // `perspective` (flag 0x80): in an orthographic scene it draws through a perspective
+            // layer's camera, as the Quick Effects fog volume and weather-depth mesh expect.
             let object = SceneModelObject(id: "", name: resolved.name ?? "", order: Int.max, authored: model,
-                                          animationLayers: resolved.animationLayers, renderValues: resolved.renderValues)
+                                          animationLayers: resolved.animationLayers, renderValues: resolved.renderValues,
+                                          perspective: resolved.perspective ?? false)
             let made: SceneModelObject?
             if case .loadedID(let token) = model.source {
                 made = buildScriptModel(object, token: token, modelData: modelData, wallpaperDir: wallpaperDir)
