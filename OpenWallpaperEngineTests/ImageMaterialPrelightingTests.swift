@@ -38,7 +38,10 @@ final class ImageMaterialPrelightingTests: XCTestCase {
         let prepass = try XCTUnwrap(plan.prelighting)
         XCTAssertEqual(prepass.variant?.combos["LIGHTING"], 1)
         XCTAssertEqual(prepass.variant?.combos["PRELIGHTING"], 1)
-        XCTAssertEqual(prepass.variant?.combos["LIGHTS_POINT"], 1, "the engine's light combos")
+        // The engine's light combos: every type's count, or with build 27318331's assets only the
+        // directional one (the other lights come from one list).
+        let perType = LightingV1Require.Headers.installed == .original
+        XCTAssertEqual(prepass.variant?.combos[perType ? "LIGHTS_POINT" : "LIGHTS_DIRECTIONAL"], 1, "the engine's light combos")
         XCTAssertEqual(prepass.blending, "disabled")
         XCTAssertEqual(plan.pass.variant?.combos["LIGHTING"], 0)
         XCTAssertEqual(plan.pass.variant?.combos["REFLECTION"], 0)
