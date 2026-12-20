@@ -86,6 +86,8 @@ final class ShaderVariantCacheTests: XCTestCase {
         // `SHADERVERSION` 82, the named shadow atlas and cookie and the clustered `LightingV1`
         // (19) leave this corpus's output as it was.
         19: "1e0be81873d89e381467c73b443b2fa059f672d3f8074e94babaa45d0eac5193",
+        // HLSL's `rsqrt` for the soft shadows (20) leaves this corpus's output as it was.
+        20: "1e0be81873d89e381467c73b443b2fa059f672d3f8074e94babaa45d0eac5193",
     ]
 
     /// Fails when translated output changes without a `revision` bump, which would let users keep
