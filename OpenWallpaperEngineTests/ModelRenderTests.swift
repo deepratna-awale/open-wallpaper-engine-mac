@@ -466,6 +466,11 @@ final class ModelRenderTests: XCTestCase {
         XCTAssertEqual(SceneModelRenderer.meshAttribute(for: ["a_Position"], in: format)?.name, "a_Position")
         XCTAssertNil(SceneModelRenderer.meshAttribute(for: ["a_BlendIndices"], in: format))
         XCTAssertNil(SceneModelRenderer.meshAttribute(for: ["a_TexCoordC1"], in: format))
+        // Build 27428392's `a_Color4u` is COLOR 0: a mesh's float colour (script model data's
+        // `color`) feeds it; without one it reads zeros.
+        let coloured = MDLVertexFormat(rawValue: 0x8000 | 0x23) // position, normal, uvVec4, colour
+        XCTAssertEqual(SceneModelRenderer.meshAttribute(for: ["a_Color4u"], in: coloured)?.name, "a_Color")
+        XCTAssertNil(SceneModelRenderer.meshAttribute(for: ["a_Color4u"], in: format))
     }
 
     /// docs/models-plan.md §5.11: the cube has no texture coordinates, which `generic4` reads. As

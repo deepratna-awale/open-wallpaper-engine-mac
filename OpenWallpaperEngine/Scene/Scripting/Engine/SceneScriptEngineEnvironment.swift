@@ -18,6 +18,10 @@ struct SceneScriptEngineEnvironment: Equatable {
     /// `engine.isRunningInEditor()`: true in the Wallpaper Editor's canvas (`SceneMetalRenderer.runsInEditor`),
     /// false on the displays, the screen saver and Scene Edit / Export, as WE's is false outside its editor.
     var isRunningInEditor = false
+    /// The vertical fov (degrees) of an orthographic scene's perspective camera, the one its
+    /// `perspective` layers draw through (`SceneLayerPlacement.perspectiveLayerCamera`); nil in a
+    /// perspective scene. `thisScene.getPerspectiveCanvas()` reads it.
+    var perspectiveCanvasFov: Double?
 
     init(screenResolution: SIMD2<Double>, canvasSize: SIMD2<Double>, placement: WallpaperPlacement = .fill,
          pixelsPerPoint: Double = 1, isScreensaver: Bool = false) {

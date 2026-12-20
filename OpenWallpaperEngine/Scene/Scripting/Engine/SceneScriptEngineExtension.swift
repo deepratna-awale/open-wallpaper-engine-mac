@@ -25,6 +25,8 @@ final class SceneScriptEngineExtension: SceneScriptRuntimeExtension {
         static let cursorLeftDown = 12
         static let isScreensaver = 13
         static let isRunningInEditor = 14
+        /// `perspectiveCanvasFov`, 0 without one.
+        static let perspectiveCanvasFov = 15
         static let count = 16
     }
 
@@ -139,6 +141,7 @@ final class SceneScriptEngineExtension: SceneScriptRuntimeExtension {
         frame[Slot.cursorLeftDown] = input.cursorLeftDown ? 1 : 0
         frame[Slot.isScreensaver] = environment.isScreensaver ? 1 : 0
         frame[Slot.isRunningInEditor] = environment.isRunningInEditor ? 1 : 0
+        frame[Slot.perspectiveCanvasFov] = Float(environment.perspectiveCanvasFov ?? 0)
     }
 
     /// `engine.timeOfDay`: the local wall clock as a fraction of 24 h, 00:00:00 → 0.

@@ -64,6 +64,24 @@ final class SceneScriptModelConcurrencyTests: XCTestCase {
         return WEWallpaper(using: try decodeTolerant(WEProject.self, from: Data(project.utf8)), where: directory)
     }
 
+    /// A script's model layer keeps its `perspective` flag, so in an orthographic scene it draws
+    /// through a perspective layer's camera (the Quick Effects fog volume needs that camera's
+    /// eye; drawn orthographically its shader clipped every pixel).
+    func testAScriptModelKeepsItsPerspectiveFlag() throws {
+        let shown = try wallpaper()
+        let model = SceneContentLoader(wallpaper: shown)
+        defer { Fixtures.removeStoredSettings(for: shown.wallpaperDirectory) }
+        let scripts = try XCTUnwrap(model.metalContent()?.scripts, "the scene has script content")
+        let token = Double(scripts.modelData.create(try Self.data(shapes: 1, left: -0.5)))
+        guard case .model(let tilted, _, _)? = scripts.makeLayer(["name": .string("fog"), "model": .number(token),
+                                                                  "perspective": .bool(true)]),
+              case .model(let flat, _, _)? = scripts.makeLayer(["name": .string("flat"), "model": .number(token)]) else {
+            return XCTFail("the model layers build")
+        }
+        XCTAssertTrue(tilted.perspective)
+        XCTAssertFalse(flat.perspective)
+    }
+
     func testReplaceApplyAndFramesRunTogether() throws {
         let shown = try wallpaper(), other = try wallpaper("other")
         let model = SceneContentLoader(wallpaper: shown)

@@ -8,7 +8,7 @@ import simd
 /// (`WESceneModel.Source.loadedID`), which WE's object factory resolves to the loaded data.
 ///
 /// Each shape is one mesh: interleaved floats in the order `position` (3), `normal` (3),
-/// `tangentSigned` (4), `uv` (2), `color` (4), the subset the shape's `vertexFormat` enables, which
+/// `tangentSigned` (4), `uv` (2) or `uvVec4` (4), `color` (4), the subset the shape's `vertexFormat` enables, which
 /// is `.mdl`'s own table order (`MDLVertexAttribute.all`); an optional `Uint16Array`/`Uint32Array`
 /// triangle list (without one the vertices are a triangle list); a material (an `IAssetHandle`),
 /// drawn like a `.mdl` mesh's.
@@ -51,7 +51,9 @@ struct SceneScriptModelData: Equatable {
 
     /// The vertex format names in their required order, with the attribute each enables.
     static let formatOrder: [(name: String, attribute: MDLVertexAttribute)] = [
-        ("position", .position), ("normal", .normal), ("tangentSigned", .tangent4), ("uv", .texCoord), ("color", .color),
+        ("position", .position), ("normal", .normal), ("tangentSigned", .tangent4), ("uv", .texCoord),
+        // `IModelData.UV_VEC4` (WE 2.9): four floats in the first texture channel, `a_TexCoordVec4`.
+        ("uvVec4", MDLVertexAttribute.named("a_TexCoordVec4")!), ("color", .color),
     ]
 
     /// The format of a `vertexFormat` array; nil when a name is unknown, repeated or out of order
@@ -60,7 +62,8 @@ struct SceneScriptModelData: Equatable {
         var bits: UInt32 = 0
         var last = -1
         for name in names {
-            guard let index = formatOrder.firstIndex(where: { $0.name == name }), index > last else { return nil }
+            guard let index = formatOrder.firstIndex(where: { $0.name == name }), index > last,
+                  !(name == "uvVec4" && last == 3) else { return nil }  // at most one UV format
             last = index
             bits |= formatOrder[index].attribute.mask
         }
