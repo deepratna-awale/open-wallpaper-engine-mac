@@ -369,6 +369,50 @@ static void collideCapsules(constant CollisionPlacement *collisions, uint first,
     else velocity = float3(0);
 }
 
+/// A `collisionmodelstatic` model's triangles against a particle that moved from `start` to
+/// `position` this step, in 3D (the particle's depth is z). The segment's first crossing of any
+/// triangle, from either side, is the hit: the particle goes back to it, just off the face on the
+/// side it came from, and bounces, slides or stops as against a capsule; "delete" only kills it.
+/// The placements share their response.
+static void collideTriangles(constant CollisionPlacement *collisions, uint first, uint end, float3 start,
+                             thread float3 &position, thread float3 &velocity, thread bool &dies) {
+    const float3 path = position - start;
+    float nearest = 2;
+    float3 normal = float3(0);
+    for (uint index = first; index < end; ++index) {
+        const CollisionPlacement triangle = collisions[index];
+        const float3 a = triangle.shape.xyz;
+        const float3 e1 = triangle.axis.xyz - a;
+        const float3 e2 = float3(triangle.extra.x, triangle.extra.y, triangle.extra.w) - a;
+        const float3 p = cross(path, e2);
+        const float det = dot(e1, p);
+        if (!(abs(det) > 1e-12f)) continue;
+        const float inverse = 1 / det;
+        const float3 fromA = start - a;
+        const float u = dot(fromA, p) * inverse;
+        if (u < 0 || u > 1) continue;
+        const float3 q = cross(fromA, e1);
+        const float v = dot(path, q) * inverse;
+        if (v < 0 || u + v > 1) continue;
+        const float t = dot(e2, q) * inverse;
+        if (t < 0 || t > 1 || t >= nearest) continue;
+        nearest = t;
+        normal = normalize(cross(e1, e2));
+    }
+    if (nearest > 1) return;
+    const float4 response = collisions[first].response;
+    const uint behavior = uint(response.y);
+    if (behavior == 3) {
+        dies = true;
+        return;
+    }
+    if (dot(normal, path) > 0) normal = -normal;
+    position = start + path * nearest + normal * 1e-3f;
+    if (behavior == 0) velocity += normal * (dot(normal, velocity) * response.x);
+    else if (behavior == 1) velocity -= normal * dot(normal, velocity);
+    else velocity = float3(0);
+}
+
 static bool programCollide(ProgramOp record, thread ProgramState &p, thread const ProgramContext &c,
                            constant CollisionPlacement *collisions, uint collisionCount) {
     const uint first = record.header.z & 0xFFFFu, count = record.header.z >> 16;
@@ -379,6 +423,16 @@ static bool programCollide(ProgramOp record, thread ProgramState &p, thread cons
         float3 point = float3(c.space * p.position.xy + c.origin, p.position.z);
         float3 motion = float3(c.space * p.velocity.xy, p.velocity.z);
         collideCapsules(collisions, start, end, point, motion, dies);
+        p.position = float3(c.toSpace * (point.xy - c.origin), point.z);
+        p.velocity = float3(c.toSpace * motion.xy, motion.z);
+        return dies;
+    }
+    if (start < end && uint(collisions[start].response.w) == 4) {
+        // `collisionmodelstatic`: triangles stay where their model is, in the scene.
+        float3 point = float3(c.space * p.position.xy + c.origin, p.position.z);
+        float3 motion = float3(c.space * p.velocity.xy, p.velocity.z);
+        const float3 from = float3(c.space * p.previous.xy + c.origin, p.previous.z);
+        collideTriangles(collisions, start, end, from, point, motion, dies);
         p.position = float3(c.toSpace * (point.xy - c.origin), point.z);
         p.velocity = float3(c.toSpace * motion.xy, motion.z);
         return dies;

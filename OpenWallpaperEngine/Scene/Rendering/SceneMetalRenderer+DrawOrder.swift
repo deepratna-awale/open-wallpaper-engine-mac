@@ -186,6 +186,46 @@ extension SceneMetalRenderer {
         return []
     }
 
+    /// The triangles a `collisionmodelstatic` operator of `system` collides with: model object
+    /// `id`'s drawn meshes as the plan it draws now has them (a script's model data as it last
+    /// applied it), through its world matrix, in the space the system's particles are simulated in.
+    func particleTriangles(_ id: String, for system: ParticleSystemRuntime) -> [ParticleTriangle] {
+        guard let authored = spatial.models.first(where: { $0.id == id })?.plan else {
+            if reportedCollisionTargets.insert(id).inserted {
+                OWELog.error(.scene, "Particle collisionmodelstatic: object \(id) isn't a drawable model; its particles don't collide with it")
+            }
+            return []
+        }
+        let plan = models?.currentPlan(authored, objectID: id) ?? authored
+        var cached = staticCollisionMeshes[id].flatMap { $0.plan === plan ? $0 : nil }
+        let geometry = plan.geometry?.geometry(newerThan: cached?.revision ?? .max)
+        if cached == nil || geometry != nil {
+            var mesh = ParticleStaticMesh()
+            for drawn in plan.meshes {
+                let complete: Bool
+                if let geometry {
+                    guard drawn.index < geometry.meshes.count else { continue }
+                    let data = geometry.meshes[drawn.index]
+                    complete = mesh.append(vertices: data.vertices, format: drawn.format, indices: data.indices,
+                                           uint32: drawn.usesUInt32Indices, indexCount: data.indexCount)
+                } else {
+                    complete = mesh.append(vertices: drawn.vertexData, format: drawn.format, indices: drawn.indexData,
+                                           uint32: drawn.usesUInt32Indices, indexCount: drawn.indexCount)
+                }
+                if !complete {
+                    OWELog.error(.scene, "Particle collisionmodelstatic: model \(id) has more than \(ParticleStaticMesh.maximumTriangles) triangles; the rest don't collide")
+                    break
+                }
+            }
+            cached = (plan, geometry?.revision ?? cached?.revision, mesh)
+            staticCollisionMeshes[id] = cached
+        }
+        guard let cached else { return [] }
+        let space = particleSpaceModel(system)
+        let toParticles = abs(space.determinant) > 1e-12 ? space.inverse : matrix_identity_float4x4
+        return cached.mesh.placed(world: toParticles * drawnWorld3D(id))
+    }
+
     /// Draws model object `index` (`SceneSpatialContent.models`) through `modelDrawing` at its
     /// place in the object loop, unless it is hidden.
     func drawModel(_ index: Int, frame: BuiltinFrameContext, pixelFormat: MTLPixelFormat,

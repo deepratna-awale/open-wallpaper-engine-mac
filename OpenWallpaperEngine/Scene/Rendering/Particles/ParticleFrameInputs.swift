@@ -151,14 +151,16 @@ struct ParticleFrameInputs {
     /// world transform this frame; nil keeps the authored one. `scripted` is what the wallpaper's
     /// scripts wrote into the system's `instanceoverride`. `modelCapsules` gives the capsules of
     /// an object a `collisionmodel` operator links, in the scene's plane and depth
-    /// (`ParticleCapsule`).
+    /// (`ParticleCapsule`); `modelTriangles` the triangles of one a `collisionmodelstatic` operator
+    /// links, in the same space (`ParticleTriangle`).
     static func advance(_ system: ParticleSystemRuntime, deltaTime: Float, cursor: SIMD2<Float>,
                         emitter: SceneAffineTransform? = nil, values: SceneValueContext? = nil,
                         scripted: SceneScriptInstanceOverrides? = nil, audio: AudioSpectrumSnapshot = .silent, frameTime: Float? = nil,
                         frameRateLimit: Int = 0,
                         layerWorld: (String) -> SceneAffineTransform? = { _ in nil },
                         layerBones: (String) -> ParticleLayerBones? = { _ in nil },
-                        modelCapsules: (String) -> [ParticleCapsule] = { _ in [] }) -> ParticleFrameInputs {
+                        modelCapsules: (String) -> [ParticleCapsule] = { _ in [] },
+                        modelTriangles: (String) -> [ParticleTriangle] = { _ in [] }) -> ParticleFrameInputs {
         let configuration = system.configuration
         restartWithParent(system)
         system.clearedWhileHidden = false
@@ -234,7 +236,8 @@ struct ParticleFrameInputs {
         inputs.ropeRateScale = overrides.count
         inputs.ropeLifetimeScale = inputs.spawnScale.z
         system.ropeFrame = SIMD3(inputs.ropeRateScale, inputs.ropeLifetimeScale, Float(frameRateLimit))
-        inputs.placeControlPoints(system, world: world, cursor: cursor, overrides: overrides, modelCapsules: modelCapsules)
+        inputs.placeControlPoints(system, world: world, cursor: cursor, overrides: overrides, modelCapsules: modelCapsules,
+                                  modelTriangles: modelTriangles)
         inputs.encodeProgram(system, audio: audio, overrides: overrides)
         return inputs
     }
@@ -348,7 +351,8 @@ struct ParticleFrameInputs {
     /// emitter's inverse; the cursor's keeps its own; a parent's is copied.
     private mutating func placeControlPoints(_ system: ParticleSystemRuntime, world: SceneAffineTransform,
                                              cursor: SIMD2<Float>, overrides: SceneParticleOverrides,
-                                             modelCapsules: (String) -> [ParticleCapsule]) {
+                                             modelCapsules: (String) -> [ParticleCapsule],
+                                             modelTriangles: (String) -> [ParticleTriangle]) {
         let configuration = system.configuration
         let toSpace = self.space.inverse ?? .identity
         let emitterToSpace = toSpace * world
@@ -396,6 +400,12 @@ struct ParticleFrameInputs {
             let placed: [ParticleCollisionPlacement]
             if let index = collision.modelIndex {
                 placed = configuration.collisionModels[index].map { collision.placed(capsules: modelCapsules($0)) } ?? []
+            } else if let index = collision.staticModelIndex {
+                // An operator's placements start and count in 16 bits each (`encodeProgram`).
+                let room = max(ParticleStaticMesh.maximumTriangles - collisions.count, 0)
+                placed = configuration.staticCollisionModels[index].map {
+                    collision.placed(triangles: Array(modelTriangles($0).prefix(room)))
+                } ?? []
             } else {
                 placed = collision.placed { index in
                     let point = points[min(max(index, 0), 7)]

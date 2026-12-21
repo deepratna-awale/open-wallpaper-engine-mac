@@ -73,11 +73,14 @@ enum ParticleSystemBuilder {
         // slots the `layerimage` emitters were numbered in, parsed before the operators
         // (system+0x1b0: 0x1401c6fba, 0x1401cfdf0).
         var modelIndex = imageIndex
+        // A `collisionmodelstatic` operator's is its ordinal among those operators (0x1401e542e).
+        var staticModelIndex = 0
         system.program = ParticleProgram(
             operators: (particleSystem.operator ?? []).compactMap { element in
                 let op = ParticleOperatorBuilder.make(element, defaults: defaults, sceneSize: sceneSize, path: particlePath,
-                                                      modelIndex: modelIndex)
+                                                      modelIndex: modelIndex, staticModelIndex: staticModelIndex)
                 if op?.collision?.modelIndex != nil { modelIndex += 1 }
+                if op?.collision?.staticModelIndex != nil { staticModelIndex += 1 }
                 return op
             },
             initializers: (particleSystem.initializer ?? []).compactMap {

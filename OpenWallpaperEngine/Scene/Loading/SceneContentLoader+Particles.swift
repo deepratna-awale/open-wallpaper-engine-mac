@@ -60,6 +60,7 @@ extension SceneContentLoader {
         if !family.isEmpty {
             family[0].emitterImages = ParticleEmitterImage.bound(object.dependencies ?? [])
             family[0].collisionModels = ParticleCollision.linkedModels(object.dependencies ?? [])
+            family[0].staticCollisionModels = ParticleCollision.linkedStaticModels(object.dependencies ?? [])
         }
         return family
     }

@@ -1,7 +1,7 @@
 import simd
 
 /// A collision operator (`collisionplane`, `collisionsphere`, `collisionquad`, `collisionbounds`,
-/// `collisionmodel`), as authored in the emitter's space. Only a particle's centre collides, as in
+/// `collisionmodel`, `collisionmodelstatic`), as authored in the emitter's space. Only a particle's centre collides, as in
 /// WE.
 struct ParticleCollision: Equatable {
     enum Shape: Equatable {
@@ -16,6 +16,9 @@ struct ParticleCollision: Equatable {
         /// The capsules of the object the system's `collisionmodel` dependency with this index links
         /// (`ParticleCapsule`, docs/models-plan.md §2.12), in 3D.
         case model(index: Int)
+        /// The triangles of the model the system's `collisionmodelstatic` dependency with this
+        /// index links (`ParticleStaticMesh`), in 3D.
+        case staticModel(index: Int)
     }
 
     /// `collisionbehavior`: bounce unless "slide", "stop" or "delete".
@@ -48,8 +51,13 @@ struct ParticleCollision: Equatable {
     /// factor 0.5, behaviour bounce. `collisionmodel` (0x1401cfd98) reads only `collisionbehavior`
     /// and `bouncefactor` (0x1401c03f0); `modelIndex` is its ordinal among the system's
     /// `collisionmodel` operators, which its `dependencies` link names (0x1401d91b0).
+    ///
+    /// `collisionmodelstatic` (parsed at 0x1401e542e…0x1401e561b, operator type 5) reads
+    /// `collisionbehavior`, `bouncefactor`, `collisionprecision` and `flags`; `staticModelIndex` is
+    /// its ordinal among the system's `collisionmodelstatic` operators, which its `dependencies`
+    /// link (type code 5) names.
     init?(_ element: WEParticleOperator, sceneSize: SIMD2<Float>, defaults: ParticleDefaults = ParticleDefaults(pixelUnits: true),
-          modelIndex: Int = 0) {
+          modelIndex: Int = 0, staticModelIndex: Int = 0) {
         func vector(_ value: WEFlexValue?, _ fallback: SIMD3<Float>) -> SIMD3<Float> {
             guard let value else { return fallback }
             let v = value.vectorValue
@@ -69,15 +77,20 @@ struct ParticleCollision: Equatable {
             shape = .bounds(size: sceneSize)
         case "collisionmodel":
             shape = .model(index: modelIndex)
+        case "collisionmodelstatic":
+            shape = .staticModel(index: staticModelIndex)
         default:
             return nil
         }
         behavior = Behavior(element.collisionbehavior)
         bounceFactor = Float(element.bouncefactor ?? 0.5)
-        if case .model = shape {
+        switch shape {
+        case .model, .staticModel:
             controlPoint = nil
             stopsRotation = false
             return
+        default:
+            break
         }
         let flags = element.flags ?? 0
         controlPoint = (flags & 1) != 0 ? min(max(element.controlpoint ?? 0, 0), 7) : nil
@@ -104,9 +117,25 @@ struct ParticleCollision: Equatable {
         return models
     }
 
+    /// The objects a particle object's `collisionmodelstatic` dependencies link, by their `index`
+    /// (type code 5, 0x14018462d).
+    static func linkedStaticModels(_ dependencies: [WEObjectDependency]) -> [Int: String] {
+        var models: [Int: String] = [:]
+        for case let .link(id, type, index) in dependencies where type?.lowercased() == "collisionmodelstatic" {
+            models[max(index ?? 0, 0)] = String(id)
+        }
+        return models
+    }
+
     /// The `collisionmodel` dependency index, nil for the other shapes.
     var modelIndex: Int? {
         if case .model(let index) = shape { return index }
+        return nil
+    }
+
+    /// The `collisionmodelstatic` dependency index, nil for the other shapes.
+    var staticModelIndex: Int? {
+        if case .staticModel(let index) = shape { return index }
         return nil
     }
 
@@ -124,6 +153,17 @@ struct ParticleCollision: Equatable {
             ParticleCollisionPlacement(kind: .capsule, shape: SIMD4(capsule.start, capsule.length),
                                        axis: SIMD4(capsule.direction, capsule.radius), extra: SIMD4(0, 0, 1, 0),
                                        response: response)
+        }
+    }
+
+    /// A `collisionmodelstatic` model's triangles as placements
+    /// (`ParticleCollisionPlacement.Kind.triangle`), in the space the particles are drawn from, like
+    /// a `collisionmodel`'s capsules: corners a, b and c are `shape.xyz`, `axis.xyz` and
+    /// (`extra.x`, `extra.y`, `extra.w`).
+    func placed(triangles: [ParticleTriangle]) -> [ParticleCollisionPlacement] {
+        triangles.map { triangle in
+            ParticleCollisionPlacement(kind: .triangle, shape: SIMD4(triangle.a, 0), axis: SIMD4(triangle.b, 0),
+                                       extra: SIMD4(triangle.c.x, triangle.c.y, 1, triangle.c.z), response: response)
         }
     }
 
@@ -167,8 +207,9 @@ struct ParticleCollision: Equatable {
                 ParticleCollisionPlacement(kind: .plane, shape: SIMD4($0.x, $0.y, $0.z, 0),
                                            extra: SIMD4(0, 0, 1, 0), response: response)
             }
-        case .model:
-            // Placed from the linked object's capsules (`placed(capsules:)`).
+        case .model, .staticModel:
+            // Placed from the linked object's capsules (`placed(capsules:)`) or triangles
+            // (`placed(triangles:)`).
             return []
         }
     }
@@ -177,15 +218,16 @@ struct ParticleCollision: Equatable {
 /// A collision shape for one step (`ParticleCollision.placed`), in the system's space or (`extra.z`)
 /// in the scene; the GPU reads the same layout (`ParticleShared.h`).
 struct ParticleCollisionPlacement: Equatable {
-    enum Kind: UInt32 { case plane = 0, sphere, quad, capsule }
+    enum Kind: UInt32 { case plane = 0, sphere, quad, capsule, triangle }
 
     /// Plane: normal xy, distance. Sphere: centre xy, radius. Quad: centre xy, normal xy.
-    /// Capsule: start xyz (depth the particles' z), segment length.
+    /// Capsule: start xyz (depth the particles' z), segment length. Triangle: corner a xyz.
     var shape: SIMD4<Float>
     /// Quad: right axis xy, half size along it, half size along `extra`. Capsule: unit direction
-    /// xyz, radius.
+    /// xyz, radius. Triangle: corner b xyz.
     var axis = SIMD4<Float>.zero
-    /// Quad: second axis xy. z: 1 when the shape is in the scene (bounds, a model's capsules)
+    /// Quad: second axis xy. Triangle: corner c's x, y and (in w) z. z: 1 when the shape is in
+    /// the scene (bounds, a model's capsules or triangles)
     /// instead of the system's space; an instance of an instanced system, whose space sits at its
     /// position, carries only those in the system's space.
     var extra = SIMD4<Float>.zero

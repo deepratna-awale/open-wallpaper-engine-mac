@@ -98,6 +98,9 @@ struct SceneMetalParticleSystem {
     /// The objects the `collisionmodel` operators collide with, by the operator's dependency
     /// index (`ParticleCollision.Shape.model`, the object's `collisionmodel` dependencies).
     var collisionModels: [Int: String] = [:]
+    /// The objects the `collisionmodelstatic` operators collide with, by the operator's dependency
+    /// index (`ParticleCollision.Shape.staticModel`, the object's `collisionmodelstatic` dependencies).
+    var staticCollisionModels: [Int: String] = [:]
     /// The system's renderers after the first, in authored order. WE draws every renderer from the
     /// one simulation; the renderer draws each from this system's particles
     /// (`ParticleSystemRuntime.simulation`).
