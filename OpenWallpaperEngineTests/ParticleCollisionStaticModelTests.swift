@@ -47,7 +47,9 @@ final class ParticleCollisionStaticModelTests: XCTestCase {
         let format = MDLVertexFormat(rawValue: MDLVertexAttribute.position.mask | MDLVertexAttribute.normal.mask)
         XCTAssertEqual(format.stride, 24)
         let corners: [SIMD3<Float>] = [SIMD3(0, 10, 0), SIMD3(4, 10, 0), SIMD3(4, 10, 3), SIMD3(0, 10, 3)]
-        let vertices = Self.bytes(corners.flatMap { [$0.x, $0.y, $0.z, 0, 1, 0] })
+        let floats: [Float] = corners.flatMap { [$0.x, $0.y, $0.z, 0, 1, 0] }
+        let vertices = Self.bytes(floats)
+        XCTAssertEqual(vertices.count, 4 * 24)
         // Two triangles, a degenerate one (left out) and one indexing past the vertices (a zero corner).
         let indices = Self.bytes([UInt16(0), 1, 2, 0, 2, 3, 0, 0, 1, 0, 1, 9])
         var mesh = ParticleStaticMesh()
@@ -125,10 +127,14 @@ final class ParticleCollisionStaticModelTests: XCTestCase {
             }
             let particles = gpu.particles(runtime)
             let overFloor = particles.filter { $0.position.x > 310 && $0.position.x < 690 }
-            XCTAssertTrue(overFloor.allSatisfy { $0.position.y > 429.9 }, "\(behavior): none passes through the floor")
             if behavior == .delete {
                 XCTAssertLessThan(particles.count, freeParticles.count - 20, "delete: particles hitting the floor die")
+                // Only those that died in the last step are still listed, where they crossed it.
+                let below = overFloor.filter { $0.position.y < 429.9 }.count
+                let freeBelow = freeParticles.filter { $0.position.x > 310 && $0.position.x < 690 && $0.position.y < 429.9 }.count
+                XCTAssertLessThan(below * 5, freeBelow, "delete: those that crossed the floor are gone")
             } else {
+                XCTAssertTrue(overFloor.allSatisfy { $0.position.y > 429.9 }, "\(behavior): none passes through the floor")
                 XCTAssertGreaterThan(particles.count, 50, "\(behavior)")
                 XCTAssertGreaterThan(overFloor.filter { $0.position.y < 460 }.count, 10, "\(behavior): held on the floor")
             }
