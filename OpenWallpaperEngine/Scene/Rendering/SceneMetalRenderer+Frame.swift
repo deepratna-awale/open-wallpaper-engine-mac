@@ -588,12 +588,14 @@ extension SceneMetalRenderer {
                 let layerWorld = { [self] (id: String) in emitterImageLayerWorld(id, motion: motion) }
                 let layerBones = { [self] (id: String) in emitterImageBones(id) }
                 let modelCapsules = { [self] (id: String) in particleCapsules(id, for: system) }
+                let modelTriangles = { [self] (id: String) in particleTriangles(id, for: system) }
                 prewarm = ParticlePrewarm.steps(system).map {
                     ParticleFrameInputs.advance(system, deltaTime: $0, cursor: cursor, emitter: emitter, values: timelines.values,
                                                 scripted: scripted,
                                                 audio: effectFrame.audio, frameTime: Float(clock.delta),
                                                 frameRateLimit: destination.frameRateLimit, layerWorld: layerWorld,
-                                                layerBones: layerBones, modelCapsules: modelCapsules)
+                                                layerBones: layerBones, modelCapsules: modelCapsules,
+                                                modelTriangles: modelTriangles)
                 }
                 // A script's `pause()` holds the system as it is; `stop()` clears it until `play()`.
                 let paused = script?.playback == .pause
@@ -601,7 +603,8 @@ extension SceneMetalRenderer {
                                                      emitter: emitter, values: timelines.values, scripted: scripted,
                                                      audio: effectFrame.audio,
                                                      frameTime: Float(clock.delta), frameRateLimit: destination.frameRateLimit,
-                                                     layerWorld: layerWorld, layerBones: layerBones, modelCapsules: modelCapsules)
+                                                     layerWorld: layerWorld, layerBones: layerBones, modelCapsules: modelCapsules,
+                                                     modelTriangles: modelTriangles)
                 Self.applyScriptPlayback(script?.playback, emitting: objectID.flatMap { pendingEmits.removeValue(forKey: $0) },
                                          to: &inputs)
                 steppedInputs[ObjectIdentifier(system)] = inputs

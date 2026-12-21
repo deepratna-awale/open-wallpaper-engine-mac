@@ -4,9 +4,10 @@ import simd
 /// each one's filler function in `wallpaper64.exe` is cited. Record layouts are documented on
 /// `runOperator` in `ParticleProgram.h`.
 enum ParticleOperatorBuilder {
-    /// `modelIndex` is how many `collisionmodel` operators came before this one.
+    /// `modelIndex` is how many `collisionmodel` operators came before this one (after the
+    /// `layerimage` emitters), `staticModelIndex` how many `collisionmodelstatic` operators.
     static func make(_ element: WEParticleOperator, defaults d: ParticleDefaults, sceneSize: SIMD2<Float>,
-                     path: String, modelIndex: Int = 0) -> ParticleOperator? {
+                     path: String, modelIndex: Int = 0, staticModelIndex: Int = 0) -> ParticleOperator? {
         let flags = UInt32(truncatingIfNeeded: max(element.flags ?? 0, 0))
         func cp(_ value: Int?, _ fallback: Int = 0) -> UInt32 { UInt32(min(max(value ?? fallback, 0), 7)) }
         func f(_ value: Double?, _ fallback: Float) -> Float { value.map(Float.init) ?? fallback }
@@ -130,11 +131,12 @@ enum ParticleOperatorBuilder {
                 return nil
             }
             return ParticleOperator(.inheritValueFromEvent, flags: verbs.rawValue, blend: blend)
-        case "collisionplane", "collisionsphere", "collisionquad", "collisionbounds", "collisionmodel":
+        case "collisionplane", "collisionsphere", "collisionquad", "collisionbounds", "collisionmodel", "collisionmodelstatic":
             // `collisionmodel` collides with the capsules of the object the system's `dependencies`
-            // link to it (`SceneMetalParticleSystem.collisionModels`).
+            // link to it (`SceneMetalParticleSystem.collisionModels`), `collisionmodelstatic` with
+            // its triangles (`staticCollisionModels`).
             guard let collision = ParticleCollision(element, sceneSize: sceneSize, defaults: d,
-                                                    modelIndex: modelIndex) else { return nil }
+                                                    modelIndex: modelIndex, staticModelIndex: staticModelIndex) else { return nil }
             var op = ParticleOperator(.collision)
             op.collision = collision
             return op

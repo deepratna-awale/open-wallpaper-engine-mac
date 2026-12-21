@@ -473,6 +473,9 @@ final class SceneMetalRenderer: NSObject, MTKViewDelegate, @unchecked Sendable {
     var frameZoom = SceneOrthographicZoom.none
     /// `collisionmodel` targets already reported as not collidable (`particleCapsules`).
     var reportedCollisionTargets = Set<String>()
+    /// The triangles of each `collisionmodelstatic` target, read from the plan it draws and the
+    /// geometry revision it had (`particleTriangles`).
+    var staticCollisionMeshes: [String: (plan: SceneModelPlan, revision: UInt64?, mesh: ParticleStaticMesh)] = [:]
     /// The user's quality settings (post-processing, reflection, shadows, volumetrics); the view sets them.
     var renderSettings = SceneRenderSettings()
     /// The target follows a live-resizing window (the editors' previews): its pixels per unit are

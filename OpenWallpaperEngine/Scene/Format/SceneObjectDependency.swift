@@ -3,7 +3,8 @@ import Foundation
 /// One entry of a scene object's `dependencies`. On a particle object it links an operator to
 /// another object: `{"id": <object id>, "type": "collisionmodel", "index": n}`, n the operator's
 /// ordinal among the system's operators of that type (parsed at 0x14022b1f3, bound at
-/// 0x14022cfa0; docs/models-plan.md §2.12). The library's model objects carry plain ids, which
+/// 0x14022cfa0; docs/models-plan.md §2.12). `collisionmodelstatic` links work the same way
+/// (type code 5, 0x14018462d). The library's model objects carry plain ids, which
 /// the editor writes and the runtime doesn't read.
 enum WEObjectDependency: Decodable, Equatable {
     case link(id: Int, type: String?, index: Int?)
