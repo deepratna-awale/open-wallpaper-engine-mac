@@ -7,9 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.31] - 2026-12-21
+
 ### Added
 
 - **Soft shadows (PCSS).** Settings › Performance has Wallpaper Engine's "Soft shadows (PCSS)" option (its `pcss` setting, off by default), available with Shadows at High or Ultra as in Wallpaper Engine. With it on, shadow edges widen with the distance from what casts them, by each light's `penumbra`, for spot, point and directional lights, using Wallpaper Engine's own formulas. ([#731](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/731))
+
+### Changed
+
+- **Scenes use far less memory while they play.** A scene's files are now mapped from disk instead of copied into memory, so macOS can drop and reload them as it needs. A scene made of loose files (Elaina day/night) went from 835 MB to 380–450 MB, and a library on an external drive no longer keeps each playing scene's whole `scene.pkg` in memory. ([#709](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/709))
+- **Effects never start at full size.** With Effect Detail at Match Display, a layer's effects now run at its size on screen from the first frame. They used to start at the image's full size for about two seconds, and those buffers then stayed in memory for another minute (about 110 MB on a 4K scene). ([#710](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/710))
 
 ### Fixed
 
@@ -21,14 +28,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Volumetric lights follow Wallpaper Engine's latest build.** With build 27318331's assets the volumetric light stage blurs and lays its light over the scene as Wallpaper Engine now does (a depth-aware blur at ultra and a depth-aware, translucent combine from medium up), and depth reads (`LinearizeSceneDepth`) get the camera's depth range, which they lacked: with volumetrics on, a scene could render non-finite colours. A light's volume now scatters half its colour by default (`volumetricsscattering`), as Wallpaper Engine 2.9 does, so light shafts are no longer twice as bright. ([#725](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/725))
 - **Wallpaper Engine's latest built-in assets work.** With the assets of Wallpaper Engine's December build (27318331), particles, lit models and images, shadows, volumetric lights and the fluid simulation effect failed to build their shaders, so particles fell back to a plain sprite and lit layers lost their lighting. Headers a shader includes inside an `#if` now keep that condition, as in Wallpaper Engine, and the new loop hint, shadow lookups, shadow casters, morph textures and particle near fade are handled. Older asset builds keep working. ([#721](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/721))
 - **Lights work as in Wallpaper Engine's December build.** Build 27318331 compiles every shader as shader version 82 and reads every point, spot and tube light from one list of up to 32, with up to 8 shadows or cookies, so a scene's light budget no longer limits them; its lighting header reads the shadow atlas and the light cookie by name, and its morph targets take their count and scale from uniforms of their own. Open Wallpaper Engine now generates the same lighting code and fills the same list, so lit images, models, particles, older lit layers and effects such as the fluid simulation are lit and shadowed again, and morphing models and puppets move again. Older asset builds keep the per-type lights. ([#726](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/726))
-
-### Changed
-
-- **Scenes use far less memory while they play.** A scene's files are now mapped from disk instead of copied into memory, so macOS can drop and reload them as it needs. A scene made of loose files (Elaina day/night) went from 835 MB to 380–450 MB, and a library on an external drive no longer keeps each playing scene's whole `scene.pkg` in memory. ([#709](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/709))
-- **Effects never start at full size.** With Effect Detail at Match Display, a layer's effects now run at its size on screen from the first frame. They used to start at the image's full size for about two seconds, and those buffers then stayed in memory for another minute (about 110 MB on a 4K scene). ([#710](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/710))
-
-### Fixed
-
 - **Particle scenes no longer crash on newer Macs.** The GPU particle step asked for 256 threads per group from kernels the graphics driver could build for fewer, which crashed the app on some newer Apple GPUs (M5). The particle kernels are now built to take groups that wide, and if a Mac still can't, its particles are skipped with a log line instead of crashing. ([#722](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/722))
 
 ## [1.0.0-beta.30] - 2026-12-07
