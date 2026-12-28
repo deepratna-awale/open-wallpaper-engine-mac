@@ -30,6 +30,9 @@ extension AppDelegate {
         window.titleVisibility = .hidden
         window.backgroundColor = .black
         window.isOpaque = true
+        // The window fills its display, so its shadow is never seen, but the window server still
+        // blurs it again for every frame the wallpaper presents.
+        window.hasShadow = false
         window.canHide = false
         window.canBecomeVisibleWithoutLogin = true
         window.isReleasedWhenClosed = false
