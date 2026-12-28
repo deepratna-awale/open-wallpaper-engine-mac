@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **No black wallpaper on a display that starts out covered.** A scene on a display already covered by a window when it starts, with Applications Cover the Display set to pause, now draws its first frame before it pauses. It used to stay black (seen as a black strip by the Dock behind a maximized window) until the display was uncovered once. ([#753](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/753))
+
 ## [1.0.0-beta.31] - 2026-12-21
 
 ### Added
