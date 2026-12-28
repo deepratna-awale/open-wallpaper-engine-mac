@@ -9,6 +9,7 @@ import AppKit
 /// when the library is absent (CI). `OWE_LIBRARY` overrides the library root.
 final class ParticleMaterialSweepTests: XCTestCase {
     func testEveryLibraryParticleMaterialBuilds() throws {
+        try skipUnlessWEAssets()
         let library = LibrarySweepTests.libraryRoot
         try XCTSkipUnless(FileManager.default.fileExists(atPath: library.path), "wallpaper library not present")
         let device = try XCTUnwrap(MTLCreateSystemDefaultDevice())

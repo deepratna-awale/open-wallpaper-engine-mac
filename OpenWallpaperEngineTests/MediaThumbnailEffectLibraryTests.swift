@@ -87,6 +87,7 @@ final class MediaThumbnailEffectLibraryTests: XCTestCase {
     /// frame) shows the artwork upright: its material's slot 0 and its Blend Gradient's slots 1–2
     /// all take it. Before the artwork arrives, it shows the authored placeholder instead.
     func testTheAlbumCoverShowsTheArtworkThroughItsEffect() throws {
+        try skipUnlessWEAssets()
         let media = SceneScriptReplayMediaSource()
         let harness = try harness("2963872291", media: media)
         media.send(Self.song(artwork: nil))
@@ -106,6 +107,7 @@ final class MediaThumbnailEffectLibraryTests: XCTestCase {
     /// effect's slot 1 (`$mediaThumbnail` over the authored `500x500`): about 60 frame pixels
     /// centred at (1512, 934), upright. Without artwork, the slot keeps the authored texture.
     func testTheAlbumArtShowsTheArtworkThroughItsBlendEffect() throws {
+        try skipUnlessWEAssets()
         let media = SceneScriptReplayMediaSource()
         let harness = try harness("3109042108", media: media)
         media.send(Self.song(artwork: nil))

@@ -97,6 +97,7 @@ final class MediaThumbnailLibraryTests: XCTestCase {
     /// The title and artist, its children, stand upright once the song's artwork arrived; a title
     /// alone doesn't play it.
     func testTheSongTitleStandsUprightOnceTheArtworkArrives() throws {
+        try skipUnlessWEAssets()
         let media = SceneScriptReplayMediaSource()
         let harness = try harness(media: media)
         let probe = SceneDrawProbe()
@@ -127,6 +128,7 @@ final class MediaThumbnailLibraryTests: XCTestCase {
     /// pixels on a side, centred at (3098.6, 912.4) of the 3840 × 2160 scene: (1549, 624) and 118
     /// pixels in the 1920 × 1080 frame (rows top-down).
     func testTheAlbumCoverShowsTheArtworkUpright() throws {
+        try skipUnlessWEAssets()
         let media = SceneScriptReplayMediaSource()
         let harness = try harness(media: media)
         media.send(Self.song(artwork: try Self.quadrantPNG()))

@@ -138,9 +138,9 @@ final class ScenePuppetAnimationTests: XCTestCase {
     /// The Knight (2515150033): its `idle` layer moves the root bone from the sheet's layout
     /// (−252, −813) to the clip's first frame at load.
     func testTheKnightIsAssembledByItsIdleLayer() throws {
-        let directory = LibrarySweepTests.libraryRoot.appending(path: "2515150033", directoryHint: .isDirectory)
-        try XCTSkipUnless(FileManager.default.fileExists(atPath: directory.path), "wallpaper library not present")
-        let model = try MDLModel.load(path: "models/centurion 1080p_sheet_puppet.mdl", package: nil, directory: directory)
+        let wallpaper = try LibraryWallpaper("2515150033")
+        defer { wallpaper.removeStoredSettings() }
+        let model = try wallpaper.model("models/centurion 1080p_sheet_puppet.mdl")
         let skeleton = try XCTUnwrap(model.skeleton)
         let clips = try XCTUnwrap(model.animations)
         let animator = ScenePuppetAnimator(skeleton: skeleton, clips: clips,
