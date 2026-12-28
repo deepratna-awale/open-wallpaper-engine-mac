@@ -57,7 +57,7 @@ env:
   # still runs them.
   TEST_RUNNER_OWE_HERMETIC: '1'
   # The slow tier (tests over about a minute, SlowTests.swift) skips unless OWE_SLOW_TESTS=1;
-  # nightly.yml and Scripts/ci-local.sh run it. The test build is optimised
+  # nightly.yml (started by hand) and Scripts/ci-local.sh run it. The test build is optimised
   # (Scripts/test-build-settings.txt) but stays a Debug build: DEBUG code, signing and @testable
   # imports are as before.
   # Scripts/ci-test-plan.py lists the test classes and splits them into shards; .github/test-map.yml
