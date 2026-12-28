@@ -32,6 +32,9 @@ final class SceneRenderLoop {
         var state = DisplayState()
         /// The playback rules pause this display: it keeps its last frame.
         var frozen = false
+        /// It has presented a complete frame of the scene. Until then the rules and a covering
+        /// window don't freeze it, or a display covered from the start would keep a black window.
+        var hasFrame = false
         /// The renderer's `encodedFrames` this display last presented (shared scenes).
         var presentedFrame: UInt64 = .max
         /// The rate its link ticks at (a divisor of its refresh rate).
@@ -220,6 +223,7 @@ final class SceneRenderLoop {
         let spansCanvas = SceneViewSnapshots.snapshot(of: view)?.canvas != nil
         guard displays.count > 1 || spansCanvas else {
             renderer.draw(in: view)
+            noteFrame(id, of: renderer)
             captureSnapshotIfDue(view, renderer: renderer, rendersFrame: true)
             return renderer.hasCompleteFrame
         }
@@ -232,9 +236,17 @@ final class SceneRenderLoop {
         guard displays[id]?.presentedFrame != renderer.encodedFrames else { return renderer.hasCompleteFrame }
         displays[id]?.presentedFrame = renderer.encodedFrames
         renderer.present(in: view)
+        noteFrame(id, of: renderer)
         // A stretched display's picture is its rect of the canvas, not the wallpaper's.
         if !spansCanvas { captureSnapshotIfDue(view, renderer: renderer, rendersFrame: false) }
         return renderer.hasCompleteFrame
+    }
+
+    /// `id` has just presented: once that was a complete frame, the playback rules may freeze it.
+    private func noteFrame(_ id: ObjectIdentifier, of renderer: SceneMetalRenderer) {
+        guard renderer.hasCompleteFrame, displays[id]?.hasFrame == false else { return }
+        displays[id]?.hasFrame = true
+        applyPlayback()
     }
 
     /// Once the scene has shown its content for a while, copies what `view`'s display shows into
@@ -306,7 +318,8 @@ final class SceneRenderLoop {
     /// Follows `playback`: a paused wallpaper eases its clock to a stop, as WE eases a paused
     /// wallpaper's rate to 0 and stops drawing only then (`SceneClock`); its displays draw until
     /// the renderer reports the stop. A display the rules pause, or that is hidden, while others
-    /// play keeps its last frame at once and stops driving the frames.
+    /// play keeps its last frame at once and stops driving the frames. A display that has not
+    /// shown a complete frame yet draws until it has one, so it never keeps a black window.
     private func applyPlayback() {
         guard let renderer else { return }
         let fps = renderer.framePacing.targetRate
@@ -318,9 +331,9 @@ final class SceneRenderLoop {
         for id in displays.keys {
             if let state = playback.displays[id] { displays[id]?.state = state }
             guard let display = displays[id] else { continue }
-            let frozen = lent || (!display.state.plays || display.state.hidden) && !easing
+            let frozen = lent || display.hasFrame && (!display.state.plays || display.state.hidden) && !easing
             displays[id]?.frozen = frozen
-            display.link.isPaused = frozen || (paused && !easing)
+            display.link.isPaused = frozen || (display.hasFrame && paused && !easing)
             setRate(fps, of: id)
         }
         pacedRate = fps
