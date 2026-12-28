@@ -191,11 +191,9 @@ final class SceneScriptRigTests: XCTestCase {
 
     /// A puppet's rig from the library: the Knight's bones and its `idle` layer.
     func testTheKnightsRigDescription() throws {
-        let directory = LibrarySweepTests.libraryRoot.appending(path: "2515150033", directoryHint: .isDirectory)
-        try XCTSkipUnless(FileManager.default.fileExists(atPath: directory.path), "wallpaper library not present")
-        let describer = SceneScriptSceneDescriber(userProperties: SceneScriptUserProperties(), file: { path in
-            FileManager.default.contents(atPath: directory.appending(path: path).path)
-        })
+        let wallpaper = try LibraryWallpaper("2515150033")
+        defer { wallpaper.removeStoredSettings() }
+        let describer = SceneScriptSceneDescriber(userProperties: SceneScriptUserProperties(), file: wallpaper.file)
         let rig = try XCTUnwrap(describer.rig(model: "models/centurion 1080p_sheet.json",
                                               animationLayers: .array([.object(["animation": .number(41), "id": .number(47),
                                                                                 "name": .string("idle")])])))

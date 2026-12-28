@@ -67,14 +67,13 @@ final class ScenePuppetAttachmentTests: XCTestCase {
     /// The library's attachment: the witcher's sword (3803167460) on "правая рука", bone 24, which
     /// the rig's layers move.
     func testTheWitchersSwordFollowsTheHand() throws {
-        let directory = LibrarySweepTests.libraryRoot.appending(path: "3803167460", directoryHint: .isDirectory)
-        try XCTSkipUnless(FileManager.default.fileExists(atPath: directory.path), "wallpaper library not present")
-        let data = try Data(contentsOf: directory.appending(path: "scene.json"))
-        let document = try decodeTolerant(WEScene.self, from: data)
+        let wallpaper = try LibraryWallpaper("3803167460")
+        defer { wallpaper.removeStoredSettings() }
+        let document = try wallpaper.scene()
         let sword = try XCTUnwrap(document.objects.first { $0.id == 258 })
         let witcher = try XCTUnwrap(document.objects.first { $0.id == 25 })
         XCTAssertEqual(sword.attachment, "правая рука")
-        let model = try MDLModel.load(path: "models/ведьмак розбивpng_puppet.mdl", package: nil, directory: directory)
+        let model = try wallpaper.model("models/ведьмак розбивpng_puppet.mdl")
         let animator = ScenePuppetAnimator(skeleton: try XCTUnwrap(model.skeleton), clips: model.animations ?? [],
                                            layers: witcher.animationLayers)
         var hands: [SIMD4<Float>] = []

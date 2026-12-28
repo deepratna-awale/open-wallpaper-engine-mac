@@ -46,6 +46,7 @@ final class ModelGroundTruthLibraryTests: XCTestCase {
     /// skylight (0.1255, 0.2588, 0.3804), the light's colour (6, 5.2941, 4.8941) and direction
     /// (0.5068, 0.7514, −0.4226), and the cloth's pixel ≈ (0.621, 0.177, 0.192) (158, 45, 49).
     func testTheClothUnderHighShadowsMatchesWEsCapture() throws {
+        try skipUnlessWEAssets()
         let directory = try item("3734636606")
         var settings = SceneRenderSettings()
         settings.shadows = .high

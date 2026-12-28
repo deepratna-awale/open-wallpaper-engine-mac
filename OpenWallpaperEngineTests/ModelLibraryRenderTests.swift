@@ -60,6 +60,7 @@ final class ModelLibraryRenderTests: XCTestCase {
     }
 
     func testEveryLibrary3DSceneAndPuppetRendersWithoutFallbackOrNaN() throws {
+        try skipUnlessWEAssets()
         let roots = SceneTransform3DLibraryTests.roots
         try XCTSkipIf(roots.isEmpty, "wallpaper library not present")
         let only = Set((ProcessInfo.processInfo.environment["OWE_MODEL_LIBRARY_ONLY"] ?? "").split(separator: ",").map(String.init))

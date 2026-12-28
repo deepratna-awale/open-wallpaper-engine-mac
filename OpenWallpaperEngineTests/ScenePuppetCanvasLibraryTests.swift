@@ -16,6 +16,7 @@ final class ScenePuppetCanvasLibraryTests: XCTestCase {
     private static let puppet = "21"
 
     func testTheKnightsSwordDrawsPastItsImage() throws {
+        try skipUnlessWEAssets()
         let root = URL(fileURLWithPath: ProcessInfo.processInfo.environment["OWE_LIBRARY"] ?? "\(OwnerMachine.volume)/OpenWallpaperStorage")
         let directory = root.appending(path: "2515150033", directoryHint: .isDirectory)
         // Its project file: the scene plays from scene.pkg, with no loose scene.json beside it.

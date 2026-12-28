@@ -178,7 +178,10 @@ final class WEAuthoredValuesTests: XCTestCase {
                 if let min = authored["min"] as? NSNumber { XCTAssertEqual(definition.minimum, min.doubleValue, context) }
                 if let max = authored["max"] as? NSNumber { XCTAssertEqual(definition.maximum, max.doubleValue, context) }
                 if let step = authored["step"] as? NSNumber { XCTAssertEqual(definition.step, step.doubleValue, context) }
-                if let precision = authored["precision"] as? NSNumber { XCTAssertEqual(definition.precision, precision.intValue, context) }
+                // WE's `precision || 1`: an authored 0 shows as 1.
+                if let precision = authored["precision"] as? NSNumber {
+                    XCTAssertEqual(definition.precision, precision.intValue > 0 ? precision.intValue : 1, context)
+                }
                 if let value = authored["value"] { XCTAssertEqual(definition.value, sceneUserPropertyString(value), context) }
                 let options = (authored["options"] as? [[String: Any]] ?? []).compactMap { $0["label"] as? String }
                 XCTAssertEqual(definition.options.map(\.label), options, context)
