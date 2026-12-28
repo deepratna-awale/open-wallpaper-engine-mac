@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Games and apps keep their frame rate with wallpapers running.** Wallpaper windows no longer have a window shadow. It was never visible, since the window fills its display, but macOS blurred it again for every wallpaper frame, which took a game from 383 to 303 FPS on three displays. ([#752](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/752))
+
 ## [1.0.0-beta.31] - 2026-12-21
 
 ### Added
