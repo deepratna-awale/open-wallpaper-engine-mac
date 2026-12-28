@@ -1,10 +1,9 @@
 name: Nightly
 
 # The whole suite, the slow tier included (OWE_SLOW_TESTS=1), with the WE assets, from an
-# optimised Debug build (Scripts/test-build-settings.txt).
+# optimised Debug build (Scripts/test-build-settings.txt). It no longer runs on a schedule:
+# start it by hand from the Actions tab (or `gh workflow run nightly.yml`).
 on:
-  schedule:
-    - cron: '17 3 * * *'
   workflow_dispatch:
 
 permissions:
