@@ -41,7 +41,8 @@ permissions:
 
 jobs:
   release:
-    runs-on: macos-26
+    # The maintainer's Mac while OWE_MAC_RUNNER is 'true' (docs/self-hosted-runner.md).
+    runs-on: ${{ vars.OWE_MAC_RUNNER == 'true' && fromJSON('["self-hosted", "owe-mac"]') || 'macos-26' }}
     timeout-minutes: 90
     env:
       SCHEME: "OpenWallpaperEngine"
@@ -151,7 +152,10 @@ jobs:
           # Let codesign use the key without an interactive prompt.
           security set-key-partition-list -S apple-tool:,apple:,codesign: \
             -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH" >/dev/null
-          security list-keychain -d user -s "$KEYCHAIN_PATH" login.keychain
+          # Adds the temporary keychain in front of the user's search list, which is saved and put
+          # back at clean-up: on the maintainer's Mac it holds more than login.keychain.
+          security list-keychains -d user | tr "\n" " " > "$RUNNER_TEMP/keychain-list.txt"
+          eval "security list-keychains -d user -s \"\$KEYCHAIN_PATH\" $(cat "$RUNNER_TEMP/keychain-list.txt")"
 
           # The exact identity, so neither archive nor export can pick another certificate.
           IDENTITY=$(security find-identity -v -p codesigning "$KEYCHAIN_PATH" \
@@ -598,4 +602,7 @@ jobs:
         if: always()
         run: |
           security delete-keychain "$RUNNER_TEMP/app-signing.keychain-db" 2>/dev/null || true
-          rm -f "$RUNNER_TEMP"/AuthKey_*.p8 "$RUNNER_TEMP/certificate.p12"
+          if [ -s "$RUNNER_TEMP/keychain-list.txt" ]; then
+            eval "security list-keychains -d user -s $(cat "$RUNNER_TEMP/keychain-list.txt")" || true
+          fi
+          rm -f "$RUNNER_TEMP"/AuthKey_*.p8 "$RUNNER_TEMP/certificate.p12" "$RUNNER_TEMP/keychain-list.txt"
