@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- **Chromium 158** for web wallpapers that use the optional Chromium engine (CEF 158.0.7, Chromium 158.0.8127.108). Settings offers the update. ([#770](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/770))
+
 ### Changed
 
 - **Sparkle 2.11.1** for updates. It hardens delta updates and update signature checks, and only follows release-note links you click yourself. ([#761](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/761))

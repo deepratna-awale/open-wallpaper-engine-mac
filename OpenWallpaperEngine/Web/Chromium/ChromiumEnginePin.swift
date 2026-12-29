@@ -8,7 +8,7 @@ import Foundation
 /// CDN's index.json, compute `shasum -a 256`, update the table, and re-vendor `Vendor/cef/include`
 /// from the same archive (the helper is compiled against those headers).
 struct ChromiumEnginePin: Equatable, Sendable {
-    /// CEF's version string, e.g. "154.0.33+ga03e714+chromium-154.0.8037.94"; also the install folder name.
+    /// CEF's version string, e.g. "158.0.7+g8900448+chromium-158.0.8127.108"; also the install folder name.
     let version: String
     /// CEF's platform name: `macosarm64` or `macosx64`.
     let platform: String
@@ -32,12 +32,12 @@ struct ChromiumEnginePin: Equatable, Sendable {
 
     /// The builds this app release accepts, one per architecture.
     static let pinned: [ChromiumEnginePin] = [
-        ChromiumEnginePin(version: "154.0.33+ga03e714+chromium-154.0.8037.94", platform: "macosarm64",
-                          sha256: "6de789c942ae948596b1b0c60d72503c0e126f368abdd4fee530e8eaa3776814",
-                          downloadSize: 132_191_239, installedSize: 337_801_216),
-        ChromiumEnginePin(version: "154.0.33+ga03e714+chromium-154.0.8037.94", platform: "macosx64",
-                          sha256: "b1cf9e159b798323ffd17b457dfc410ea3ee192868eb73061f25447865d4fe1a",
-                          downloadSize: 138_695_846, installedSize: 358_756_352),
+        ChromiumEnginePin(version: "158.0.7+g8900448+chromium-158.0.8127.108", platform: "macosarm64",
+                          sha256: "45a375d112040bd5b1aa38df1dedb6152b5bc44fd5cf5ee5fca85a3050aa7647",
+                          downloadSize: 140_860_980, installedSize: 362_684_416),
+        ChromiumEnginePin(version: "158.0.7+g8900448+chromium-158.0.8127.108", platform: "macosx64",
+                          sha256: "6f1e4bd48023e639dbdca3fa16beaffcefe2903fdace7cb45a1e5a0a7295acd8",
+                          downloadSize: 149_281_486, installedSize: 383_913_984),
     ]
 
     /// The platform name of the architecture this process runs as.
