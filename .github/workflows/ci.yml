@@ -422,7 +422,10 @@ jobs:
         run: |
           set -o pipefail
           for package in Packages/*/; do
-            swift test --package-path "$package" --scratch-path "build/packages/$(basename "$package")"
+            # On the maintainer's Mac SwiftPM's shared cache stays on the runner's drive
+            # (OWE_CI_SWIFTPM_CACHE in the runner's .env, docs/self-hosted-runner.md).
+            swift test --package-path "$package" --scratch-path "build/packages/$(basename "$package")" \
+              ${OWE_CI_SWIFTPM_CACHE:+--cache-path "$OWE_CI_SWIFTPM_CACHE"}
           done
 
 

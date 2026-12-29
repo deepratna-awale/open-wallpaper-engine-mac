@@ -26,6 +26,10 @@ The repository is public, and a pull request runs its own copy of the workflows,
 - The job hooks stop whatever an earlier or cancelled job left running from its build folder, so test hosts don't pile up.
 - Tests that read the maintainer's drive still skip (`TEST_RUNNER_OWE_HERMETIC=1`). GPU-timing tests can fail while the Mac is busy; re-run them.
 
+## Disk
+
+Everything stays on the runner's drive: the runner, `_work` (checkouts, DerivedData, package clones, the job's temp folder), and `_cache` (from `configure.sh`): the test hosts' isolated Application Support and Caches folders (`TEST_RUNNER_OWE_ISOLATED_ROOT`, read by `AppStorageLocation` as `OWE_ISOLATED_ROOT`), SwiftPM's shared cache for the packages' tests (`OWE_CI_SWIFTPM_CACHE`) and the Steam helper's NuGet packages (`NUGET_PACKAGES`). Left in the home folder: the isolated defaults suites in `~/Library/Preferences` (a few KB), the system's Metal and clang shader caches under `/var/folders`, and crash reports.
+
 ## When the Mac is asleep or offline
 
 A job for `owe-mac` waits for the runner; GitHub cancels it after 24 hours. When the Mac wakes, the runner reconnects and takes the oldest job. Set `OWE_MAC_RUNNER` to `false` to send new runs to GitHub's runners instead.
@@ -41,7 +45,7 @@ A job for `owe-mac` waits for the runner; GitHub cancels it after 24 hours. When
 1. Settings › Actions › Runners › New self-hosted runner (macOS, ARM64). In the runner folder (`/Volumes/980Pro/actions-runner`), download and unpack the runner as that page says, then register it with one more label:
    `./config.sh --url https://github.com/deepratna-awale/open-wallpaper-engine-mac --token <token> --name owe-mac --labels owe-mac --work _work --unattended`
 2. `Scripts/mac-runner/configure.sh /Volumes/980Pro/actions-runner /Volumes/980Pro/Applications/Xcode-26.3.0.app` copies the hooks and writes the runner's `.env`.
-3. `./svc.sh install && ./svc.sh start` runs it as a login agent of the signed-in user, so tests can open windows and use the GPU.
+3. `./svc.sh install && ./svc.sh start` runs it as a login agent of the signed-in user, so tests can open windows and use the GPU. On an external drive macOS blocks a login agent from reading it ("Operation not permitted", exit 126): the agent then starts a small launcher app in `~/Applications` instead (`OWE Actions Runner.app`, which spawns `runsvc.sh`), and the app is what gets the drive. If the drive is blocked again, add that app under System Settings › Privacy & Security › Full Disk Access. Don't run `./svc.sh install` again: it points the agent back at `runsvc.sh`.
 4. Set the fork approval setting above, then the repository variable `OWE_MAC_RUNNER` to `true`.
 
 To remove it: `./svc.sh stop && ./svc.sh uninstall && ./config.sh remove --token <token>`, then delete the folder and set `OWE_MAC_RUNNER` to `false`.

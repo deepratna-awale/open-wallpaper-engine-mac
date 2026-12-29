@@ -54,7 +54,11 @@ runs:
           echo "$prefix-$os-"
           echo "$prefix-"
           echo "EOF"
-          echo "root=$HOME/Library/Caches/Open Wallpaper Engine (isolated tests)/app.openwallpaperengine"
+          # The test hosts' caches folder (AppStorageLocation): under OWE_ISOLATED_ROOT on the
+          # maintainer's Mac (docs/self-hosted-runner.md), else the user's Caches.
+          caches="$HOME/Library/Caches"
+          [[ -n "${TEST_RUNNER_OWE_ISOLATED_ROOT:-}" ]] && caches="$TEST_RUNNER_OWE_ISOLATED_ROOT/Caches"
+          echo "root=$caches/Open Wallpaper Engine (isolated tests)/app.openwallpaperengine"
           echo "file=$RUNNER_TEMP/shader-cache.$ext"
         } >> "$GITHUB_OUTPUT"
 

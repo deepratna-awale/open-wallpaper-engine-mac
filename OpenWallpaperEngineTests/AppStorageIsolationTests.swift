@@ -21,6 +21,24 @@ final class AppStorageIsolationTests: XCTestCase {
         XCTAssertTrue(store.keychainServicePrefix.contains("isolated"))
     }
 
+    /// `OWE_ISOLATED_ROOT` moves an isolated copy's folders (the CI runner's drive); the user's
+    /// launch keeps its own.
+    func testAnIsolatedRootMovesOnlyIsolatedFolders() {
+        let environment = [AppStorageLocation.isolatedRootKey: "/Volumes/CI/owe"]
+        let isolated = AppStorageLocation(isolationTag: "ci", environment: environment)
+        XCTAssertEqual(isolated.supportDirectory.lastPathComponent, "Open Wallpaper Engine (isolated ci)")
+        XCTAssertEqual(isolated.supportDirectory.deletingLastPathComponent().standardizedFileURL,
+                       URL(fileURLWithPath: "/Volumes/CI/owe/Application Support", isDirectory: true).standardizedFileURL)
+        XCTAssertEqual(isolated.cachesDirectory.lastPathComponent, "Open Wallpaper Engine (isolated ci)")
+        XCTAssertEqual(isolated.cachesDirectory.deletingLastPathComponent().standardizedFileURL,
+                       URL(fileURLWithPath: "/Volumes/CI/owe/Caches", isDirectory: true).standardizedFileURL)
+        let real = AppStorageLocation(isolationTag: nil, environment: environment)
+        XCTAssertFalse(real.supportDirectory.path(percentEncoded: false).hasPrefix("/Volumes/CI"))
+        XCTAssertFalse(real.cachesDirectory.path(percentEncoded: false).hasPrefix("/Volumes/CI"))
+        let unset = AppStorageLocation(isolationTag: "ci", environment: [AppStorageLocation.isolatedRootKey: ""])
+        XCTAssertFalse(unset.cachesDirectory.path(percentEncoded: false).hasPrefix("/Volumes/CI"))
+    }
+
     /// The test host never calls the keychain: a run once sat for half an hour on a macOS prompt
     /// for an isolated keychain item read at launch.
     /// Every keychain item of an isolated copy lives in memory; the user's launch keeps the keychain.

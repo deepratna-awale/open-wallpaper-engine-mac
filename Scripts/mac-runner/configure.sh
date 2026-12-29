@@ -28,5 +28,13 @@ set_env ACTIONS_RUNNER_HOOK_JOB_COMPLETED "$runner/owe-hooks/job-completed.sh"
 # Scripts/ci-run-tests.sh: one test host at a time instead of three, to leave the Mac its memory.
 set_env OWE_TEST_WORKERS 1
 [[ -n "$xcode" ]] && set_env OWE_CI_XCODE "$xcode"
+# Keep what jobs cache on the runner's drive, not in the home folder: the test hosts' isolated
+# folders (AppStorageLocation, passed to them by xcodebuild without the TEST_RUNNER_ prefix),
+# SwiftPM's shared cache for the packages' tests, and the Steam helper's NuGet packages.
+cache="$runner/_cache"
+mkdir -p "$cache/isolated" "$cache/swiftpm" "$cache/nuget"
+set_env TEST_RUNNER_OWE_ISOLATED_ROOT "$cache/isolated"
+set_env OWE_CI_SWIFTPM_CACHE "$cache/swiftpm"
+set_env NUGET_PACKAGES "$cache/nuget"
 echo "Wrote $env_file:"
 cat "$env_file"

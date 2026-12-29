@@ -17,6 +17,10 @@ import Foundation
 /// the usual folders, unchanged. Launch arguments (`-Key value`) still override any default in an
 /// isolated copy, e.g. `-CustomWallpapersDirectory <path>`.
 ///
+/// `OWE_ISOLATED_ROOT=<folder>` moves an isolated copy's two folders under `<folder>/Application
+/// Support` and `<folder>/Caches`, e.g. onto the CI runner's own drive (docs/self-hosted-runner.md).
+/// The user's launch ignores it.
+///
 /// A helper run of the app (`HelperRunCommand`: `--prewarm-shaders`, `--print-shader-cache-key`)
 /// uses the same folders but only **reads** the defaults: `defaults` then is a scratch suite that
 /// falls back to a copy of the real domain (`readOnlyView`), so nothing it or the code it runs
@@ -24,6 +28,7 @@ import Foundation
 struct AppStorageLocation: @unchecked Sendable { // UserDefaults is thread-safe; the rest is immutable.
     static let realBundleIdentifier = "app.openwallpaperengine"
     static let environmentKey = "OWE_ISOLATED_STATE"
+    static let isolatedRootKey = "OWE_ISOLATED_ROOT"
     static let argumentKey = "-OWEIsolatedState"
     static let testsTag = "tests"
 
@@ -57,10 +62,15 @@ struct AppStorageLocation: @unchecked Sendable { // UserDefaults is thread-safe;
     }
 
     init(isolationTag: String?, bundleIdentifier: String = Bundle.main.bundleIdentifier ?? realBundleIdentifier,
-         readOnlyDefaults: Bool = false) {
+         readOnlyDefaults: Bool = false, environment: [String: String] = ProcessInfo.processInfo.environment) {
         let fileManager = FileManager.default
-        let support = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        let caches = fileManager.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+        let root = isolationTag == nil ? nil : environment[Self.isolatedRootKey].flatMap {
+            $0.isEmpty ? nil : URL(fileURLWithPath: $0, isDirectory: true)
+        }
+        let support = root?.appending(path: "Application Support", directoryHint: .isDirectory)
+            ?? fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        let caches = root?.appending(path: "Caches", directoryHint: .isDirectory)
+            ?? fileManager.urls(for: .cachesDirectory, in: .userDomainMask)[0]
         self.isolationTag = isolationTag
         // The Wallpaper Editor's app (`<app id>.editor`) keeps the app's state, not its own.
         let appIdentifier = AppBundleLayout.appIdentifier(for: bundleIdentifier)
