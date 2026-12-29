@@ -11,3 +11,11 @@ updates:
     directory: /
     schedule:
       interval: weekly
+
+  # The Steam helper's NuGet packages (SteamHelper/ and SteamHelper/Tests/).
+  - package-ecosystem: nuget
+    directories:
+      - /SteamHelper
+      - /SteamHelper/Tests
+    schedule:
+      interval: weekly
