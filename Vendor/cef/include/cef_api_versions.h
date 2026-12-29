@@ -319,30 +319,50 @@
 #define CEF_API_HASH_15400 "5c8344ae7d7f6421bc801401e35d4dbf6d38e101"
 #endif
 
-// Next version last updated October 02, 2026.
-#define CEF_API_VERSION_999998 999998
+// Added October 07, 2026.
+#define CEF_API_VERSION_15600 15600
 #if defined(OS_WIN)
-#define CEF_API_HASH_999998 "726dc73763db22edb289e41af2421a232617f7f4"
+#define CEF_API_HASH_15600 "8f211699a44daedd96ae2a89bbf3a8f2abc229f3"
 #elif defined(OS_MAC)
-#define CEF_API_HASH_999998 "e5cd28047fc1f8bbb972e54692fc665040c7f034"
+#define CEF_API_HASH_15600 "e01e9208f887490aa249d57f56761ab9c0c3f7ac"
 #elif defined(OS_LINUX)
-#define CEF_API_HASH_999998 "5c8344ae7d7f6421bc801401e35d4dbf6d38e101"
+#define CEF_API_HASH_15600 "6dc09eb2834fe5b61d7d8c42bbb8d8c27a2bb1b6"
 #endif
 
-// Experimental version last updated October 02, 2026.
+// Added November 05, 2026.
+#define CEF_API_VERSION_15800 15800
+#if defined(OS_WIN)
+#define CEF_API_HASH_15800 "30117326d4dc19db39e31a890ef52c85b8680e76"
+#elif defined(OS_MAC)
+#define CEF_API_HASH_15800 "ef54ab815fa59ca460eb89037ac5fbab8c2f6299"
+#elif defined(OS_LINUX)
+#define CEF_API_HASH_15800 "8897ebe542a667ae7611766e9f5be0d6d3d4d471"
+#endif
+
+// Next version last updated December 03, 2026.
+#define CEF_API_VERSION_999998 999998
+#if defined(OS_WIN)
+#define CEF_API_HASH_999998 "30117326d4dc19db39e31a890ef52c85b8680e76"
+#elif defined(OS_MAC)
+#define CEF_API_HASH_999998 "ef54ab815fa59ca460eb89037ac5fbab8c2f6299"
+#elif defined(OS_LINUX)
+#define CEF_API_HASH_999998 "8897ebe542a667ae7611766e9f5be0d6d3d4d471"
+#endif
+
+// Experimental version last updated December 03, 2026.
 #define CEF_API_VERSION_999999 999999
 #if defined(OS_WIN)
-#define CEF_API_HASH_999999 "f14d20a5b5f2c89e7fe93de28b60278b38300f84"
+#define CEF_API_HASH_999999 "14400c7a2a1d409ff2c224be448e173545463ee5"
 #elif defined(OS_MAC)
-#define CEF_API_HASH_999999 "a0751e05d62eb0b55000bb93ed449c395828684e"
+#define CEF_API_HASH_999999 "00df354079525c0da54661df10277fb6c19e58a3"
 #elif defined(OS_LINUX)
-#define CEF_API_HASH_999999 "488548509981031433af22af05c9b59e6f0788a9"
+#define CEF_API_HASH_999999 "07f10587c4b38746a5ca0447b8aafd437d9d893c"
 #endif
 
 // Oldest supported CEF version.
 #define CEF_API_VERSION_MIN CEF_API_VERSION_13300
 
 // Newest supported CEF version.
-#define CEF_API_VERSION_LAST CEF_API_VERSION_15400
+#define CEF_API_VERSION_LAST CEF_API_VERSION_15800
 
 #endif  // CEF_INCLUDE_CEF_API_VERSIONS_H_
