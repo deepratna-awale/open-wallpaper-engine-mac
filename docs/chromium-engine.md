@@ -58,12 +58,12 @@ Open Wallpaper Engine.app                        (hardened runtime, library vali
 
 Updates follow the app: each release pins one build per architecture. When the pin differs from the active install, Settings shows *Update available*. There is no "latest" and no unpinned download. The app ships universal, so both `macosarm64` and `macosx64` are pinned and the host architecture's pin is used.
 
-Pinned now: CEF `154.0.33+ga03e714+chromium-154.0.8037.94` (Chromium 154.0.8037.94).
+Pinned now: CEF `158.0.7+g8900448+chromium-158.0.8127.108` (Chromium 158.0.8127.108).
 
 | Platform | Download | Unpacked | SHA-256 |
 |---|---|---|---|
-| macosarm64 | 132.2 MB | 337.8 MB | `6de789c942ae948596b1b0c60d72503c0e126f368abdd4fee530e8eaa3776814` |
-| macosx64 | 138.7 MB | 358.8 MB | `b1cf9e159b798323ffd17b457dfc410ea3ee192868eb73061f25447865d4fe1a` |
+| macosarm64 | 140.9 MB | 362.7 MB | `45a375d112040bd5b1aa38df1dedb6152b5bc44fd5cf5ee5fca85a3050aa7647` |
+| macosx64 | 149.3 MB | 383.9 MB | `6f1e4bd48023e639dbdca3fa16beaffcefe2903fdace7cb45a1e5a0a7295acd8` |
 
 The SHA-1 of both archives matched the CDN's `index.json` when they were pinned.
 

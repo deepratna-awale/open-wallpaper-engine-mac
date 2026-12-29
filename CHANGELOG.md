@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Security
 
 - **The Steam helper runs on .NET 10.** .NET 9, which it shipped with, stopped getting security fixes on 10 November 2026. ([#771](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/771))
+- **Chromium 158** for web wallpapers that use the optional Chromium engine (CEF 158.0.7, Chromium 158.0.8127.108). Settings offers the update. ([#770](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/770))
 - **Dependabot watches the Steam helper's NuGet packages**, so a vulnerable package gets an update pull request. ([#772](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/772))
 
 ### Changed
