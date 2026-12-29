@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Security
 
 - **The Steam helper runs on .NET 10.** .NET 9, which it shipped with, stopped getting security fixes on 10 November 2026. ([#771](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/771))
+- **Dependabot watches the Steam helper's NuGet packages**, so a vulnerable package gets an update pull request. ([#772](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/772))
 
 ### Changed
 
