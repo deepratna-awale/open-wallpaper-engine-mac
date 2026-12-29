@@ -1,9 +1,12 @@
 name: CI
 
-# CI runs twice per change: on its pull request once it's out of draft or labelled "ready to merge"
-# (and up to date with main), and on main once it's merged. A draft without the label runs
-# nothing; a push to a ready or labelled one runs again. A change only to the documentation
-# paths below runs nothing; docs/legal and docs' JSON aren't among them, since tests read them.
+# CI tests a change once, on its pull request, once it's out of draft or labelled "ready to merge"
+# and up to date with main. A draft without the label runs nothing; a push to a ready or labelled
+# one runs again. When the merge lands on main with the very files that pull request run tested,
+# main doesn't test them again (gate below); only main's asset tests run, which no pull request
+# can. A change only to the paths below runs nothing: the documentation (docs/legal and docs' JSON
+# aren't among them, since tests read them), and the other workflows and Dependabot's settings,
+# which no step here builds or tests.
 on:
   push:
     branches: [main]
@@ -16,6 +19,14 @@ on:
       - 'site/**'
       - '.github/ISSUE_TEMPLATE/**'
       - '.github/pull_request_template.md'
+      - '.github/dependabot.yml'
+      - '.github/workflows/appcast.yml'
+      - '.github/workflows/asset-tests-pr.yml'
+      - '.github/workflows/ci-retry.yml'
+      - '.github/workflows/nightly.yml'
+      - '.github/workflows/pages.yml'
+      - '.github/workflows/release.yml'
+      - '.github/workflows/steam-helper.yml'
   pull_request:
     types: [opened, ready_for_review, labeled, synchronize, reopened]
     paths-ignore:
@@ -27,6 +38,14 @@ on:
       - 'site/**'
       - '.github/ISSUE_TEMPLATE/**'
       - '.github/pull_request_template.md'
+      - '.github/dependabot.yml'
+      - '.github/workflows/appcast.yml'
+      - '.github/workflows/asset-tests-pr.yml'
+      - '.github/workflows/ci-retry.yml'
+      - '.github/workflows/nightly.yml'
+      - '.github/workflows/pages.yml'
+      - '.github/workflows/release.yml'
+      - '.github/workflows/steam-helper.yml'
   workflow_dispatch:
 
 # Every job only reads the repository (and the Actions cache and artifacts, which need no token scope).
@@ -76,6 +95,12 @@ jobs:
       contains(github.event.pull_request.labels.*.name, 'ready to merge')))
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read # to find the pull request a push to main merged
+      actions: read # to find that pull request's CI run
+    outputs:
+      tested: ${{ steps.tested.outputs.tested }}
     steps:
       - name: Up to date with main
         if: github.event_name == 'pull_request'
@@ -92,6 +117,35 @@ jobs:
             echo "::error::The branch is $behind commit(s) behind $BASE. Merge $BASE into it and push."
             exit 1
           fi
+
+      # A push to main that merged a pull request whose last commit has exactly this commit's files,
+      # and whose CI run on that commit passed, was tested already: the gate above kept it up to
+      # date with main, so that run tested what merged. Then main runs no tests, only its asset
+      # tests. Any difference (main moved on before the merge, a later push to the branch) runs
+      # everything.
+      - name: Tested on its pull request
+        id: tested
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          tested=false
+          head=$(gh api "repos/$REPO/commits/$SHA/pulls" --jq \
+            "[.[] | select(.merged_at != null and .merge_commit_sha == \"$SHA\")][0].head.sha // empty" || true)
+          if [[ -n "$head" ]]; then
+            tree=$(gh api "repos/$REPO/git/commits/$SHA" --jq .tree.sha)
+            head_tree=$(gh api "repos/$REPO/git/commits/$head" --jq .tree.sha || true)
+            passed=$(gh api "repos/$REPO/actions/runs?head_sha=$head&event=pull_request&status=success&per_page=20" --jq \
+              '[.workflow_runs[] | select(.path == ".github/workflows/ci.yml")] | length' || echo 0)
+            if [[ "$tree" == "$head_tree" && "$passed" -gt 0 ]]; then
+              tested=true
+              echo "Tested on its pull request (commit $head); main runs no tests again." >> "$GITHUB_STEP_SUMMARY"
+            fi
+          fi
+          echo "tested=$tested" >> "$GITHUB_OUTPUT"
 
   # Which test classes run: every one, except on a pull request, where the changed files pick them
   # through .github/test-map.yml.
@@ -111,10 +165,13 @@ jobs:
         id: plan
         env:
           EVENT: ${{ github.event_name }}
+          TESTED: ${{ needs.gate.outputs.tested }}
         run: |
           set -euo pipefail
           selection=all
-          if [[ "$EVENT" == pull_request ]]; then
+          if [[ "$TESTED" == true ]]; then
+            selection=none
+          elif [[ "$EVENT" == pull_request ]]; then
             if [[ $(git rev-list --parents -n 1 HEAD | wc -w) -eq 3 ]]; then
               git diff --name-only --no-renames HEAD^1 HEAD > changed.txt
               selection=$(python3 Scripts/ci-test-plan.py affected --files changed.txt)
@@ -125,7 +182,8 @@ jobs:
           echo "selection=$selection" >> "$GITHUB_OUTPUT"
           case "$selection" in
             all) summary="all" ;;
-            none) summary="none; only files that need no tests changed" ;;
+            none) [[ "$TESTED" == true ]] && summary="none; its pull request tested these files" \
+                    || summary="none; only files that need no tests changed" ;;
             *) summary="$(wc -w <<< "$selection" | tr -d ' '): $selection" ;;
           esac
           echo "Test classes: $summary" >> "$GITHUB_STEP_SUMMARY"
@@ -334,9 +392,10 @@ jobs:
           path: build/durations.csv
           retention-days: 30
 
-      # On main, what the run translated and compiled.
+      # On main, what the run translated and compiled. A push its pull request tested runs no
+      # tests, so a manual run on main ("Run workflow") refreshes this cache too.
       - uses: ./.github/actions/shader-cache
-        if: success() && steps.test.outcome == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: success() && steps.test.outcome == 'success' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with:
           mode: save
           xcode-version: ${{ steps.xcode.outputs.version }}
@@ -359,7 +418,7 @@ jobs:
       # The local packages' own tests (Packages/*), which the app's test bundle doesn't hold. They
       # use AppKit, CoreGraphics and simd, so they need macOS too.
       - name: Test the packages
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && needs.gate.outputs.tested != 'true' }}
         run: |
           set -o pipefail
           for package in Packages/*/; do
