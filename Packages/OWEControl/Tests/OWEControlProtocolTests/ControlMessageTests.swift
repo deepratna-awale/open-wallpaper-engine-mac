@@ -40,6 +40,19 @@ final class ControlMessageTests: XCTestCase {
         XCTAssertNil(value["missing"])
     }
 
+    /// `OWE_ISOLATED_ROOT` moves an isolated copy's support folder as it does in the app
+    /// (`AppStorageLocation`); the user's own app keeps its folder.
+    func testAnIsolatedRootMovesOnlyAnIsolatedSupportFolder() {
+        let environment = [ControlSocketLocation.isolatedRootEnvironmentKey: "/Volumes/CI/owe"]
+        XCTAssertEqual(ControlSocketLocation.supportDirectory(isolationTag: "shots", environment: environment).path,
+                       "/Volumes/CI/owe/Application Support/Open Wallpaper Engine (isolated shots)")
+        XCTAssertFalse(ControlSocketLocation.supportDirectory(isolationTag: nil, environment: environment).path
+            .hasPrefix("/Volumes/CI"))
+        XCTAssertFalse(ControlSocketLocation.supportDirectory(
+            isolationTag: "shots", environment: [ControlSocketLocation.isolatedRootEnvironmentKey: ""]).path
+            .hasPrefix("/Volumes/CI"))
+    }
+
     func testSocketLocationFollowsTheAppsFolders() {
         let support = URL(fileURLWithPath: "/Users/u/Library/Application Support", isDirectory: true)
         XCTAssertEqual(ControlSocketLocation.supportDirectory(isolationTag: nil, applicationSupport: support).path,

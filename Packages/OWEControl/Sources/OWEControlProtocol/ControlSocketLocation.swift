@@ -20,6 +20,8 @@ import Foundation
 /// `owe-<hash of the support folder's path>/control.sock`: the app and `owe-mcp` work it out alike.
 public enum ControlSocketLocation {
     public static let isolationEnvironmentKey = "OWE_ISOLATED_STATE"
+    /// Moves an isolated copy's folders under `<root>/Application Support` (`AppStorageLocation`).
+    public static let isolatedRootEnvironmentKey = "OWE_ISOLATED_ROOT"
     public static let folderName = "Control"
     public static let socketName = "control.sock"
     /// `sun_path`'s size less its terminator: a longer path can't be bound or connected.
@@ -81,12 +83,18 @@ public enum ControlSocketLocation {
         return String(repeating: "0", count: 16 - hex.count) + hex
     }
 
-    /// The app's support folder for `isolationTag` (nil: the user's own app), as the app names it.
-    public static func supportDirectory(isolationTag: String?, applicationSupport: URL? = nil) -> URL {
-        let base = applicationSupport
+    /// The app's support folder for `isolationTag` (nil: the user's own app), as the app names it:
+    /// an isolated copy's is under `<OWE_ISOLATED_ROOT>/Application Support` when that is set.
+    public static func supportDirectory(isolationTag: String?, applicationSupport: URL? = nil,
+                                        environment: [String: String] = ProcessInfo.processInfo.environment) -> URL {
+        let tag = isolationTag.flatMap(sanitizedTag)
+        let isolatedRoot = tag == nil ? nil : environment[isolatedRootEnvironmentKey].flatMap {
+            $0.isEmpty ? nil : URL(fileURLWithPath: $0, isDirectory: true)
+                .appending(path: "Application Support", directoryHint: .isDirectory)
+        }
+        let base = applicationSupport ?? isolatedRoot
             ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        let folder = isolationTag.flatMap(sanitizedTag).map { "Open Wallpaper Engine (isolated \($0))" }
-            ?? "Open Wallpaper Engine"
+        let folder = tag.map { "Open Wallpaper Engine (isolated \($0))" } ?? "Open Wallpaper Engine"
         return base.appending(path: folder, directoryHint: .isDirectory)
     }
 
