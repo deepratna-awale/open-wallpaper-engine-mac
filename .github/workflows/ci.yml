@@ -139,9 +139,12 @@ jobs:
   # up to date with main), so main tests that build rather than spending 20 minutes compiling it
   # again. The Actions cache can't carry it over, as main can't read a pull request's cache; the
   # products artifact can.
+  # Pushes to main and manual runs on main use the maintainer's Mac (a self-hosted runner labelled
+  # owe-mac) while the repository variable OWE_MAC_RUNNER is 'true'; pull requests always use
+  # GitHub's runners (docs/self-hosted-runner.md).
   build:
     needs: [gate, plan]
-    runs-on: macos-26
+    runs-on: ${{ vars.OWE_MAC_RUNNER == 'true' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && fromJSON('["self-hosted", "owe-mac"]') || 'macos-26' }}
     timeout-minutes: 90
     permissions:
       contents: read
@@ -394,7 +397,7 @@ jobs:
   asset-test:
     needs: build
     if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
-    runs-on: macos-26
+    runs-on: ${{ vars.OWE_MAC_RUNNER == 'true' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && fromJSON('["self-hosted", "owe-mac"]') || 'macos-26' }}
     timeout-minutes: 60
     environment: steam-ci
     permissions:
