@@ -8,7 +8,7 @@ Building from source and where the code lives. Read [CONTRIBUTING.md](../CONTRIB
 - macOS >= 14.0
 - Xcode >= 26.3 (macOS 26 SDK). The code is Swift 6 language mode; CI builds with Xcode 26.3 (Swift 6.2), which is stricter than newer Xcodes about some concurrency checks, so see CONTRIBUTING.md › Building for checking with CI's compiler.
 - Xcode Command Line Tools
-- Optional: the [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0), to build the Steam helper (`Scripts/build-steam-helper.sh`). Without it, `Scripts/build-steam-helper.sh --download` takes the copy CI built from `main` (needs the `gh` CLI, signed in); without either, the app builds and runs but can't sign in to Steam.
+- Optional: the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0), to build the Steam helper (`Scripts/build-steam-helper.sh`). Without it, `Scripts/build-steam-helper.sh --download` takes the copy CI built from `main` (needs the `gh` CLI, signed in); without either, the app builds and runs but can't sign in to Steam.
 
 ### Steps
 ```sh

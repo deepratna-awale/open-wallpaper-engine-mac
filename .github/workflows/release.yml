@@ -129,7 +129,7 @@ jobs:
         run: |
           set -euo pipefail
           curl -sSfL --retry 5 --retry-all-errors --retry-delay 10 https://dot.net/v1/dotnet-install.sh -o "$RUNNER_TEMP/dotnet-install.sh"
-          bash "$RUNNER_TEMP/dotnet-install.sh" --channel 9.0 --install-dir "$RUNNER_TEMP/dotnet"
+          bash "$RUNNER_TEMP/dotnet-install.sh" --channel 10.0 --install-dir "$RUNNER_TEMP/dotnet"
           PATH="$RUNNER_TEMP/dotnet:$PATH" Scripts/build-steam-helper.sh
 
       - name: Import signing certificate

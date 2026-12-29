@@ -21,7 +21,7 @@ wallpaper, layer, effect or property name, no native look-alikes of WE effects.
 - Tests: `xcodebuild test -project OpenWallpaperEngine.xcodeproj -scheme OpenWallpaperEngine -destination 'platform=macOS'`.
   The local gate before a merge is `Scripts/ci-local.sh` (with `OWE_ASSETS=<WE assets>` and
   `OWE_SLOW_TESTS=1` for the asset and slow tiers). Asset tests skip without `OWE_ASSETS`.
-- The Steam login goes through `owe-steam-helper` (`SteamHelper/`, .NET 9), which Xcode doesn't
+- The Steam login goes through `owe-steam-helper` (`SteamHelper/`, .NET 10), which Xcode doesn't
   build: `Scripts/build-steam-helper.sh` (or `--download` for CI's build from `main`). Its own
   tests are `dotnet test SteamHelper/Tests`.
 - Launch any development copy of the app isolated (`OWE_ISOLATED_STATE=<tag>`), or it overwrites

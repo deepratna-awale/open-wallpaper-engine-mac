@@ -187,7 +187,7 @@ out that tag).
 
 The run: check secrets → check out → parse the tag → check the Sparkle key pair → import the
 certificate into a temporary keychain → build the Steam helper (`Scripts/build-steam-helper.sh`
-with the .NET 9 SDK; `OWE_REQUIRE_STEAM_HELPER` fails the archive without it) → archive (manual signing, hardened runtime,
+with the .NET 10 SDK; `OWE_REQUIRE_STEAM_HELPER` fails the archive without it) → archive (manual signing, hardened runtime,
 `--timestamp`, no `get-task-allow`, `SPARKLE_PUBLIC_ED_KEY` and `OWE_VERSION_LABEL` set) →
 export (`developer-id`) → verify every Mach-O is Developer ID + runtime + timestamp, the
 version, label, `SUPublicEDKey` and `SUFeedURL`, and that the only executables besides the app
@@ -342,7 +342,7 @@ ship inside the framework, signed. Xcode's `developer-id` export re-signs all of
 Developer ID identity, hardened runtime and a timestamp; the verify step checks every Mach-O for
 that, checks the Sparkle components, the framework and the saver with
 `codesign --verify --strict`, and fails on any other executable. The Steam helper (`SteamHelper/`,
-.NET 9) is signed by the "Embed Steam Helper" build phase with the app's team and
+.NET 10) is signed by the "Embed Steam Helper" build phase with the app's team and
 `SteamHelper/OWESteamHelper.entitlements` (only `cs.allow-jit`, which .NET needs); the verify step
 fails if either copy is missing, signed by another team, or has an entitlement that weakens the
 hardened runtime. No `--deep` signing is used
