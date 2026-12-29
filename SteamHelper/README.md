@@ -6,7 +6,7 @@ downloads, and Wallpaper Engine's assets depot, over Steam's client protocol wit
 (`Vendor/DepotDownloader`, GPL-2.0) built into the same executable. It replaces SteamCMD and the
 Steam Web API key.
 
-It is a .NET 9 console program, published per architecture as one self-contained file
+It is a .NET 10 console program, published per architecture as one self-contained file
 (`osx-arm64`, `osx-x64`).
 
 ## Why the client protocol

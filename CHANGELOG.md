@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- **The Steam helper runs on .NET 10.** .NET 9, which it shipped with, stopped getting security fixes on 10 November 2026. ([#771](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/771))
+
 ### Changed
 
 - **Sparkle 2.11.1** for updates. It hardens delta updates and update signature checks, and only follows release-note links you click yourself. ([#761](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/761))
