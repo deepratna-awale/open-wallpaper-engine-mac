@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- **Dependabot watches the Steam helper's NuGet packages**, so a vulnerable package gets an update pull request. ([#772](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/772))
+
 ### Changed
 
 - **Sparkle 2.11.1** for updates. It hardens delta updates and update signature checks, and only follows release-note links you click yourself. ([#761](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/761))
