@@ -31,6 +31,8 @@ struct ParticleMaterialUniforms {
     let orientationUp: SIMD3<Float>
     /// `g_OrientationForward`: the renderer's (`ParticleOrientation`); (0, 0, 1) facing the camera.
     let orientationForward: SIMD3<Float>
+    /// `g_ParticleNearFadePlane` for this draw's projection (`nearFadePlane(projection:reversedDepth:)`).
+    let nearFadePlane: SIMD4<Float>
 
     /// `g_ViewUp`, `g_ViewRight` and `g_ViewForward` in the system's space (`frame(from:)`).
     let viewUp: SIMD3<Float>
@@ -78,6 +80,7 @@ struct ParticleMaterialUniforms {
             viewMatrix = camera.view
             viewProjection = PassMatrices.shaderViewProjection(camera.viewProjection)
             modelViewProjection = viewProjection * placement.model
+            nearFadePlane = Self.nearFadePlane(projection: camera.projection, reversedDepth: camera.reversedDepth)
             eyePosition = camera.eye
             let forward = placement.direction(camera.forward), up = placement.direction(camera.up)
             axes = system.configuration.orientation.axes(linear: system.drawLinear, cameraForward: forward, cameraUp: up)
@@ -88,10 +91,12 @@ struct ParticleMaterialUniforms {
         } else {
             // Particles have depth (`Particle.z`), which an orthographic view doesn't show; without
             // a depth test the wide range keeps it from clipping them.
-            modelViewProjection = orthographicDepth
-                ? PassMatrices.shaderViewProjection(SceneCamera.orthographic(size: size))
+            let projection = orthographicDepth
+                ? SceneCamera.orthographic(size: size)
                 : PassMatrices.ortho(left: 0, right: size.x, bottom: size.y, top: 0,
                                      near: -Self.eyeDistance, far: Self.eyeDistance)
+            modelViewProjection = orthographicDepth ? PassMatrices.shaderViewProjection(projection) : projection
+            nearFadePlane = Self.nearFadePlane(projection: projection, reversedDepth: orthographicDepth)
             modelMatrix = matrix_identity_float4x4
             viewMatrix = matrix_identity_float4x4
             viewProjection = modelViewProjection
@@ -173,12 +178,20 @@ struct ParticleMaterialUniforms {
         return result
     }
 
-    /// `g_ParticleNearFadePlane` (build 27318331's geometry stage, `common_particles.h`): a clip-space
-    /// plane whose distance, through `smoothstep(0, 1, …)`, scales a sprite's alpha. Clip w: an
-    /// orthographic scene never fades and a perspective one only within one unit of the eye.
-    /// shortcut: WE's own plane comes from the camera and isn't read out of `wallpaper64.exe` yet;
-    /// replace this with it once it is.
-    static let nearFadePlane = SIMD4<Float>(0, 0, 0, 1)
+    /// How far past the near plane, in view units, a particle fades in (WE's −0.05 view-space step).
+    static let nearFadeDistance: Float = 0.05
+
+    /// `g_ParticleNearFadePlane`: `common_particles.h`'s geometry stage scales a sprite's alpha by
+    /// `smoothstep(0, 1, dot(clip position, plane))`. WE's per-draw setter (constant 0x64,
+    /// 0x14033d7e8) takes the projection's near clip plane, (0, 0, −1, 1) for reversed depth
+    /// (flag 0x1000) and (0, 0, 1, 1) for GL's −w…w, and divides it by its value for the view-space
+    /// step (0, 0, −0.05, 0) through the projection, at least 1e-6. The plane is then 0 at the near
+    /// plane and 1 a twentieth of a unit past it, so only a particle that grazes the near plane fades.
+    static func nearFadePlane(projection: simd_float4x4, reversedDepth: Bool) -> SIMD4<Float> {
+        let plane = reversedDepth ? SIMD4<Float>(0, 0, -1, 1) : SIMD4<Float>(0, 0, 1, 1)
+        let step = simd_dot(plane, projection * SIMD4(0, 0, -nearFadeDistance, 0))
+        return plane / max(step, 1e-6)
+    }
 
     /// The block members `patch` writes, looked up once per layout.
     struct Members {
@@ -205,7 +218,7 @@ struct ParticleMaterialUniforms {
             (members.eye, Self.flat(eyePosition)),
             (members.renderVar0, Self.flat(renderVars[0] ?? .zero)),
             (members.renderVar1, Self.flat(renderVars[1] ?? .zero)),
-            (members.nearFadePlane, Self.flat(Self.nearFadePlane)),
+            (members.nearFadePlane, Self.flat(nearFadePlane)),
         ]
         for (member, components) in values {
             guard let member else { continue }
