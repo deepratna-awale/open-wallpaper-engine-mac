@@ -882,6 +882,14 @@ final class EffectGraphRenderer: @unchecked Sendable {
         return true
     }
 
+    /// The size `texture`, a target of some layer's chain drawn below its size, stands for; nil
+    /// for one drawn at its own size or not a chain's.
+    private func chainStandInSize(of texture: MTLTexture) -> SIMD2<Float>? {
+        let key = ObjectIdentifier(texture)
+        for state in layers.values { if let size = state.standInSizes[key] { return size } }
+        return nil
+    }
+
     // MARK: - Passes
 
     /// The sizes a chain's textures stand for (`Context.inputStandInSize`).
@@ -943,6 +951,8 @@ final class EffectGraphRenderer: @unchecked Sendable {
             var contentSize: SIMD2<Float>?
             var sprite: BuiltinSpriteFrame?
             var sampler = clampSampler
+            /// Another layer's image a chain drew below its size: the size it stands for.
+            var compositeStandIn: SIMD2<Float>?
             switch input {
             case .current: texture = current
             case .previous: texture = previous
@@ -960,6 +970,7 @@ final class EffectGraphRenderer: @unchecked Sendable {
             case .fbo(let name):
                 texture = fbos[name] ?? ModelMaterialPlanBuilder.compositeLayerID(name).flatMap(context.layerComposite)
                     ?? (name == ScenePlanarReflection.name ? context.planarReflection : nil)
+                if fbos[name] == nil, let texture { compositeStandIn = chainStandInSize(of: texture) }
                 // An FBO declared with `"uvs": "repeat"` tiles (glitter's tile); others clamp.
                 if repeatingFBOs.contains(name) { sampler = assetSamplers[0] ?? clampSampler }
             case .sceneSnapshot: texture = context.sceneSnapshot
@@ -985,7 +996,9 @@ final class EffectGraphRenderer: @unchecked Sendable {
             encoder.setVertexSamplerState(sampler, index: slot)
             if program.needsTextureInfo {
                 var info = Self.textureInfo(for: texture, contentSize: contentSize)
-                if let size = standIn.size(of: texture) {
+                // `g_TextureNResolution` of a layer's image another layer samples is its full size,
+                // as WE's buffer is, though Match Display drew it smaller (issue #786).
+                if let size = standIn.size(of: texture) ?? compositeStandIn {
                     info.allocatedSize = size
                     info.contentSize = size
                 }

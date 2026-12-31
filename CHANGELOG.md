@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The Quick Effects lake looks the same at every window size.** A layer's image another layer samples now reports its full size when Match Display drew it smaller, as Wallpaper Engine's buffer does. The lake's blend placed its sky by that size, so a small window showed a second sun and a hard-edged rectangle in the sky, and full screen lost the sun. ([#786](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/786))
 - **Games and apps keep their frame rate with wallpapers running.** Wallpaper windows no longer have a window shadow. It was never visible, since the window fills its display, but macOS blurred it again for every wallpaper frame, which took a game from 383 to 303 FPS on three displays. ([#752](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/752))
 - **No black wallpaper on a display that starts out covered.** A scene on a display already covered by a window when it starts, with Applications Cover the Display set to pause, now draws its first frame before it pauses. It used to stay black (seen as a black strip by the Dock behind a maximized window) until the display was uncovered once. ([#753](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/753))
 
