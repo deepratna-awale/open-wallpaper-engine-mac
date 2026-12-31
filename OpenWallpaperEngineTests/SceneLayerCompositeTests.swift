@@ -112,4 +112,54 @@ final class SceneLayerCompositeTests: XCTestCase {
         let missing = try run(composites: [:], id: "reader-missing")
         XCTAssertNotEqual(Array(missing[0..<3]), [255, 0, 0])
     }
+
+    /// The Quick Effects lake (issue #786): the blend's `TRANSFORMUV` places another layer's image by
+    /// `g_Texture1Resolution`, which is the image's full size, as WE's buffer is, even when Match
+    /// Display ran that layer's chain on a smaller copy. A 64 × 24 red sky sampled by a 64 × 40 blue
+    /// layer covers its top 60 % (24 rows), whatever size the sky's chain drew it at.
+    func testASampledImageDrawnBelowItsSizeIsPlacedAtItsFullSize() throws {
+        _ = try Fixtures.assets()
+        let device = try XCTUnwrap(MTLCreateSystemDefaultDevice())
+        let queue = try XCTUnwrap(device.makeCommandQueue())
+        let cache = FileManager.default.temporaryDirectory.appending(path: "owe-composite-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: cache) } // scratch cleanup
+        let renderer = try XCTUnwrap(EffectGraphRenderer(device: device, pipelineArchiveDirectory: cache.appending(path: "archives")))
+        let builder = builder(cache: cache)
+        let json = #"{"file":"effects/blend/effect.json","passes":[{"combos":{"BLENDMODE":0,"TRANSFORMUV":1},"textures":[null,"_rt_imageLayerComposite_7_a"]}]}"#
+        let reader = try builder.build(try JSONDecoder().decode(WEObjectEffect.self, from: Data(json.utf8)))
+        let tint = try builder.build(try JSONDecoder().decode(WEObjectEffect.self, from: Data(#"{"file":"effects/tint/effect.json"}"#.utf8)))
+        XCTAssertTrue(renderer.waitUntilReady([reader, tint], width: 64, height: 40))
+
+        func texture(width: Int, height: Int, rows: (Int) -> [UInt8]) throws -> MTLTexture {
+            let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: width, height: height, mipmapped: false)
+            descriptor.usage = [.shaderRead]
+            let made = try XCTUnwrap(device.makeTexture(descriptor: descriptor))
+            let bytes = (0..<height).flatMap { row in Array([[UInt8]](repeating: rows(row), count: width).joined()) }
+            made.replace(region: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0, withBytes: bytes, bytesPerRow: width * 4)
+            return made
+        }
+        // The sky as Match Display hands it to its chain: 16 × 6 standing for 64 × 24.
+        let sky = try texture(width: 16, height: 6) { _ in [255, 0, 0, 255] }
+        let lake = try texture(width: 64, height: 40) { _ in [0, 0, 255, 255] }
+        func context() -> EffectGraphRenderer.Context {
+            EffectGraphRenderer.Context(frame: BuiltinFrameContext(), values: NoValues(), assetTexture: { _, _ in nil },
+                                        sceneSnapshot: nil, layerColor: SIMD3(repeating: 1), layerAlpha: 1)
+        }
+        let buffer = try XCTUnwrap(queue.makeCommandBuffer())
+        var skyContext = context()
+        skyContext.inputStandInSize = SIMD2(64, 24)
+        let composite = try XCTUnwrap(renderer.apply([tint], to: sky, layerID: "7", context: skyContext, commandBuffer: buffer))
+        XCTAssertEqual(composite.width, 16, "drawn below its size")
+        var readerContext = context()
+        readerContext.layerComposite = { $0 == "7" ? composite : nil }
+        let output = try XCTUnwrap(renderer.apply([reader], to: lake, layerID: "lake", context: readerContext, commandBuffer: buffer))
+        buffer.commit()
+        buffer.waitUntilCompleted()
+        XCTAssertNil(buffer.error)
+        let pixels = try TextureUploadTests.read(output, device: device)
+        func color(row: Int) -> [UInt8] { Array(pixels[(row * 64 + 32) * 4..<(row * 64 + 32) * 4 + 3]) }
+        XCTAssertEqual(color(row: 2), [255, 0, 0], "the sky from the top")
+        XCTAssertEqual(color(row: 22), [255, 0, 0], "down to 60 %")
+        XCTAssertEqual(color(row: 26), [0, 0, 255], "the lake below it")
+    }
 }
