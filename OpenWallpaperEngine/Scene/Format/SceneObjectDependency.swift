@@ -12,19 +12,29 @@ enum WEObjectDependency: Decodable, Equatable {
 
     init(from decoder: Decoder) throws {
         switch try SceneJSON(from: decoder) {
-        case .number(let id):
-            self = .id(Int(SceneTimelineDocument.asInt(id)))
+        case .number(let number):
+            self = .id(try Self.objectID(number, decoder))
         case .object(let object):
-            guard case .number(let id)? = object["id"] else {
+            guard case .number(let number)? = object["id"] else {
                 throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath,
                                                         debugDescription: "dependency without a numeric id"))
             }
             let type: String? = if case .string(let name)? = object["type"] { name } else { nil }
             let index: Int? = if case .number(let n)? = object["index"] { Int(SceneTimelineDocument.asInt(n)) } else { nil }
-            self = .link(id: Int(SceneTimelineDocument.asInt(id)), type: type, index: index)
+            self = .link(id: try Self.objectID(number, decoder), type: type, index: index)
         case let other:
             throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath,
                                                     debugDescription: "unsupported dependency \(other)"))
         }
+    }
+
+    /// An object id kept whole: scripts give created layers ids past Int32, as Quick Effects'
+    /// weather-depth mesh (9007199254740991, JS's largest safe integer).
+    private static func objectID(_ number: Double, _ decoder: Decoder) throws -> Int {
+        guard let id = SceneScriptNumber.index(number, in: -(1 << 53)...(1 << 53)) else {
+            throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath,
+                                                    debugDescription: "dependency id \(number) is not an object id"))
+        }
+        return id
     }
 }

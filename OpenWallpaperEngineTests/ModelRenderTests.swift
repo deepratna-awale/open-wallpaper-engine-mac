@@ -214,6 +214,23 @@ final class ModelRenderTests: XCTestCase {
         XCTAssertEqual(color(bytes, SIMD2(Float(Self.size) * 0.75, Float(Self.size) / 2)), SIMD3(0, 255, 0), "the far cube beside")
     }
 
+    /// `colorwrite` "disabled" (Quick Effects' weather-depth mesh, issue #782): the nearer cube
+    /// draws no colour but still hides the farther one behind its depth.
+    func testAColorWriteDisabledMaterialDrawsOnlyDepth() throws {
+        let camera = Self.camera(eye: SIMD3(0, 0, 6))
+        let depthOnly = try plan("materials/facecolor_depthonly.json"), green = try plan("materials/facecolor_green.json")
+        XCTAssertFalse(depthOnly.meshes[0].material.writesColor)
+        let near = Placed(plan: depthOnly, world: matrix_identity_float4x4, id: "near")
+        let far = Placed(plan: green, world: SceneWorldMatrix.local(SceneLocalTransform3D(origin: SIMD3(0.5, 0.3, -3),
+                                                                                          scale: SIMD3(repeating: 2),
+                                                                                          angles: .zero)), id: "far")
+        let centre = SIMD2<Float>(repeating: Float(Self.size) / 2)
+        let bytes = try render([near, far], camera: camera)
+        XCTAssertEqual(color(bytes, centre), SIMD3(0, 0, 0), "no colour, and the far cube is hidden behind its depth")
+        XCTAssertEqual(color(bytes, SIMD2(Float(Self.size) * 0.75, Float(Self.size) / 2)), SIMD3(0, 255, 0), "the far cube beside")
+        XCTAssertEqual(color(try render([near], camera: camera), centre), SIMD3(0, 0, 0), "alone it shows nothing")
+    }
+
     /// From inside a cube every face is a back face: WE's default cull mode draws nothing, `nocull`
     /// draws the inner side of the face ahead.
     func testBackFacesAreCulledUnlessNocull() throws {

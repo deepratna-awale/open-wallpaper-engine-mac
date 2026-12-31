@@ -1,0 +1,13 @@
+{
+	"emitter" : [ { "name" : "boxrandom", "rate" : 50, "distancemax" : "24 0 0", "distancemin" : "0 0 0" } ],
+	"initializer" : [
+		{ "name" : "lifetimerandom", "min" : 3, "max" : 3 },
+		{ "name" : "velocityrandom", "min" : "0 -60 0", "max" : "0 -60 0" }
+	],
+	"operator" : [
+		{ "name" : "movement", "gravity" : "0 0 0" },
+		{ "name" : "collisionmodelstatic", "collisionbehavior" : "delete", "collisionprecision" : "medium" }
+	],
+	"material" : "materials/dot.json",
+	"maxcount" : 200
+}

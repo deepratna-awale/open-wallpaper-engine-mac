@@ -108,11 +108,17 @@ final class SceneScriptSceneMirror: SceneScriptObjectHost {
         if case .copy(let slot) = source, let id = objects[slot]?.id {
             copying = configurations[id] ?? described[id]?.json
         }
-        let id = nextCreatedID
-        guard let made = describer.layer(source, id: id, copying: copying) else { return nil }
-        nextCreatedID += 1
+        while !isFreeID(nextCreatedID) { nextCreatedID += 1 }
+        guard let made = describer.layer(source, id: nextCreatedID, copying: copying, keepsAuthoredID: isFreeID) else { return nil }
+        let id = made.description.id
+        if id == nextCreatedID { nextCreatedID += 1 }
         described[id] = made
         return made.description
+    }
+
+    /// Whether no scene object, live layer or layer awaiting creation has `id`.
+    private func isFreeID(_ id: Int) -> Bool {
+        configurations[id] == nil && described[id] == nil && slotsByID[id] == nil
     }
 
     func sceneScriptPerform(_ command: SceneScriptObjectCommand) {

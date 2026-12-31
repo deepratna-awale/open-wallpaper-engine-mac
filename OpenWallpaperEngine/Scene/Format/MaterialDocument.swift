@@ -21,6 +21,9 @@ struct MaterialPass: Decodable {
     /// `cullmode`, or the older `culling` key.
     var cullmode: String?
     var alphawriting: String?
+    /// "disabled" draws depth only (wallpaper64.exe's pass key beside `alphawriting` and
+    /// `depthwrite`): Quick Effects' weather-depth mesh hides particles behind the scene unseen.
+    var colorwrite: String?
     /// Texture slots in order; nil entries are kept so indices stay aligned with the shader.
     var textures: [String?]
     var combos: [String: Int]
@@ -32,7 +35,7 @@ struct MaterialPass: Decodable {
     var usertextures: SceneJSON?
 
     enum CodingKeys: String, CodingKey {
-        case shader, blending, depthtest, depthwrite, cullmode, culling, alphawriting
+        case shader, blending, depthtest, depthwrite, cullmode, culling, alphawriting, colorwrite
         case textures, combos, constantshadervalues, usershadervalues, usertextures
     }
 
@@ -46,6 +49,7 @@ struct MaterialPass: Decodable {
         cullmode = c.decodeLogged(String.self, forKey: .cullmode, userInfo: info)
             ?? c.decodeLogged(String.self, forKey: .culling, userInfo: info)
         alphawriting = c.decodeLogged(String.self, forKey: .alphawriting, userInfo: info)
+        colorwrite = c.decodeLogged(String.self, forKey: .colorwrite, userInfo: info)
         textures = c.decodeElements(String?.self, forKey: .textures, userInfo: info) ?? []
         combos = c.decodeEntries(Int.self, forKey: .combos, userInfo: info) ?? [:]
         constantshadervalues = c.decodeEntries(SceneRawValue.self, forKey: .constantshadervalues, userInfo: info) ?? [:]

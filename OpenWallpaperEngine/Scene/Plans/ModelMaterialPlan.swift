@@ -33,10 +33,12 @@ final class ModelMaterialPlan {
     /// cull state, as a material's passes draw everywhere in WE (an effect's or an image's). The
     /// model's place in the draw order and its shadow variant are the first pass's.
     let laterPasses: [ModelMaterialPlan]
+    /// False for a pass authoring `colorwrite` "disabled": it writes depth only.
+    let writesColor: Bool
 
     init(materialPath: String, pass: SceneEffectPassPlan, raster: SceneRasterState, clampedSlots: Set<Int>,
          meshCombos: ModelMeshCombos, shadowCaster: ModelMaterialPlan? = nil, customShader: Bool, instanceCount: Int = 1,
-         laterPasses: [ModelMaterialPlan] = []) {
+         laterPasses: [ModelMaterialPlan] = [], writesColor: Bool = true) {
         self.materialPath = materialPath
         self.pass = pass
         self.raster = raster
@@ -46,6 +48,7 @@ final class ModelMaterialPlan {
         self.customShader = customShader
         self.instanceCount = max(1, instanceCount)
         self.laterPasses = laterPasses
+        self.writesColor = writesColor
     }
 
     /// Every pass of the material in drawing order: this one, then `laterPasses`.
@@ -216,7 +219,8 @@ struct ModelMaterialPlanBuilder {
                                  clampedSlots: clampedSlots, meshCombos: mesh, shadowCaster: shadowCaster,
                                  customShader: isCustom(materialPass.shader),
                                  instanceCount: Self.instanceCount(vertex: vertex, fragment: fragment, combos: combos),
-                                 laterPasses: laterPasses)
+                                 laterPasses: laterPasses,
+                                 writesColor: materialPass.colorwrite?.lowercased() != "disabled")
     }
 
     /// The instances a pass draws: its `INSTANCECOUNT` combo's value when either stage declares
