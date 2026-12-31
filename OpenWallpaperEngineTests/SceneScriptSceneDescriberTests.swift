@@ -79,6 +79,26 @@ final class SceneScriptSceneDescriberTests: XCTestCase {
         XCTAssertEqual(copy.description.id, 13)
     }
 
+    /// A configuration's own `id` (Quick Effects' `meshId`, 9007199254740991) is the layer's when
+    /// it is free; a taken, fractional or out-of-range one gets the next created id (issue #782).
+    func testACreatedConfigurationKeepsItsOwnFreeID() throws {
+        let describer = try describer(files: [:])
+        func made(_ id: String, free: Bool = true) throws -> (Int, SceneJSON?) {
+            let layer = try XCTUnwrap(describer.layer(.configuration(json: #"{"image": "models/x.json", "id": \#(id)}"#),
+                                                      id: 20, copying: nil, keepsAuthoredID: { _ in free }))
+            return (layer.description.id, layer.json["id"])
+        }
+        let kept = try made("9007199254740991")
+        XCTAssertEqual(kept.0, 9_007_199_254_740_991)
+        XCTAssertEqual(kept.1, .number(9_007_199_254_740_991))
+        XCTAssertEqual(try made("5", free: false).0, 20, "taken")
+        XCTAssertEqual(try made("2.5").0, 20, "not whole")
+        XCTAssertEqual(try made("1e300").0, 20, "past 2^53")
+        let copy = try XCTUnwrap(describer.layer(.copy(slot: 0), id: 21, copying: ["image": .string("models/x.json"), "id": .number(3)],
+                                                 keepsAuthoredID: { _ in true }))
+        XCTAssertEqual(copy.description.id, 21, "a copy never takes its source's id")
+    }
+
     func testTextureAnimationsComeFromTheTexture() throws {
         var bytes = Array("TEXV0005\u{0}".utf8)
         bytes += Array("TEXS0002\u{0}".utf8)

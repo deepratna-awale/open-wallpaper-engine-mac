@@ -89,9 +89,13 @@ struct SceneScriptSceneDescriber {
     /// from (the renderer builds the layer from that): an asset of the wallpaper (a model or an
     /// object JSON), a configuration in scene.json form, or a copy of `copying` (the source
     /// layer's authored configuration). Nil when nothing can be made from it; `createLayer` then
-    /// returns null, as in WE.
-    func layer(_ source: SceneScriptLayerSource, id: Int,
-               copying: [String: SceneJSON]?) -> (description: SceneScriptObjectDescription, json: [String: SceneJSON])? {
+    /// returns null, as in WE. A configuration's own whole `id` is the layer's when
+    /// `keepsAuthoredID` allows it (no other layer has it), as Quick Effects' weather controller
+    /// expects of `getLayerByID(meshId)`; otherwise the layer gets `id`.
+    func layer(_ source: SceneScriptLayerSource, id: Int, copying: [String: SceneJSON]?,
+               keepsAuthoredID: (Int) -> Bool = { _ in false })
+        -> (description: SceneScriptObjectDescription, json: [String: SceneJSON])? {
+        var id = id
         var json: [String: SceneJSON]
         switch source {
         case .asset(let written, let workshopID):
@@ -128,6 +132,10 @@ struct SceneScriptSceneDescriber {
                 return nil
             }
             json = fields
+            if case .number(let number)? = fields["id"], number == number.rounded(),
+               let authored = SceneScriptNumber.index(number, in: -(1 << 53)...(1 << 53)), keepsAuthoredID(authored) {
+                id = authored
+            }
         case .copy:
             guard let copying else { return nil }
             json = copying
