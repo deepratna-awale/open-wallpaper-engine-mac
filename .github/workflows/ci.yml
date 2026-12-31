@@ -217,16 +217,23 @@ jobs:
         uses: ./.github/actions/select-xcode
 
       # The build's inputs: Xcode, the test build settings, the packages and every source. Two
-      # builds with the same key are the same build.
+      # builds with the same key are the same build. The cached DerivedData and packages also hold
+      # the checkout's absolute path (the binary packages' XCFrameworks are found through it), so
+      # their cache keys start with a hash of that path: the maintainer's Mac
+      # (/Volumes/…/actions-runner/_work) and GitHub's runners (/Users/runner/work) never restore
+      # each other's. The products artifact, which the tests use wherever they run, keeps a name
+      # without it.
       - name: Name the build
         id: name
         env:
           KEY: dd-opt-${{ steps.xcode.outputs.version }}-${{ hashFiles('Scripts/test-build-settings.txt') }}-${{ hashFiles('OpenWallpaperEngine.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-${{ hashFiles('OpenWallpaperEngine/**', 'OpenWallpaperEngineTests/**', 'OpenWallpaperEngine.xcodeproj/**', 'OpenWallpaperEngine-Info.plist', 'Vendor/**', 'Packages/**') }}
           PARTIAL: dd-opt-${{ steps.xcode.outputs.version }}-${{ hashFiles('Scripts/test-build-settings.txt') }}-${{ hashFiles('OpenWallpaperEngine.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-
         run: |
+          where="w$(printf %s "$GITHUB_WORKSPACE" | shasum -a 256 | cut -c1-12)"
           {
-            echo "key=$KEY"
-            echo "partial=$PARTIAL"
+            echo "where=$where"
+            echo "key=${KEY/dd-opt-/dd-opt-$where-}"
+            echo "partial=${PARTIAL/dd-opt-/dd-opt-$where-}"
             echo "artifact=products-$(printf %s "$KEY" | shasum -a 256 | cut -c1-32)"
           } >> "$GITHUB_OUTPUT"
 
@@ -234,7 +241,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: build/SourcePackages
-          key: spm-${{ steps.xcode.outputs.version }}-${{ hashFiles('OpenWallpaperEngine.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+          key: spm-${{ steps.name.outputs.where }}-${{ steps.xcode.outputs.version }}-${{ hashFiles('OpenWallpaperEngine.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
 
       - name: Restore the build
         # An exact hit is a build of these very sources: it is used as is. A partial hit still
