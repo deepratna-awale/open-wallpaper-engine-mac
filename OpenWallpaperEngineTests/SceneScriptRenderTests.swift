@@ -247,6 +247,25 @@ final class SceneScriptRenderTests: XCTestCase {
                       "brightness 0.5 halves Dimmed's white: \(dimmed)")
     }
 
+    /// Quick Effects' weather controller (`quickeffects.js`): a model layer created with its own
+    /// `id` keeps it, `getLayerByID` finds it by that id, and a created particle system's
+    /// `collisionmodelstatic` dependency naming it collides with its triangles (issue #782).
+    func testACreatedLayerKeepsItsIdAndAStaticCollisionLinksToIt() throws {
+        _ = try Fixtures.assets()
+        let scene = try Scene(fixture: "scripted-static-collision", services: services(), size: SIMD2(64, 64))
+        defer { scene.close() }
+        _ = try scene.render(frames: 8) { _ in scene.renderer.particleSystemCount > 0 }
+
+        let meshID = "9007199254740991"
+        XCTAssertEqual(scene.origin(of: "1")?.x, 1, "getLayerByID found the model by the id the script gave it")
+        XCTAssertTrue(scene.renderer.spatial.models.contains { $0.id == meshID }, "the model is drawn under that id")
+        let rain = try XCTUnwrap(scene.renderer.particleSystems.first { $0.simulation == nil }, "the created particle system")
+        XCTAssertEqual(rain.configuration.staticCollisionModels, [0: meshID], "its dependency names the model")
+        let triangles = scene.renderer.particleTriangles(meshID, for: rain)
+        XCTAssertEqual(triangles.count, 2, "the floor's two triangles")
+        XCTAssertTrue(triangles.allSatisfy { abs($0.a.y - $0.b.y) < 0.01 && abs($0.b.y - $0.c.y) < 0.01 }, "level, as made")
+    }
+
     /// `IImageLayer.alignment` and `IEffectLayer.perspective` written by scripts are drawn: Aligned
     /// (8 × 8 at x = 16) sits right of its origin once a script sets `left`, and Near (z = 15)
     /// draws larger than its 8 × 8 through the temporary camera once a script turns `perspective` on.

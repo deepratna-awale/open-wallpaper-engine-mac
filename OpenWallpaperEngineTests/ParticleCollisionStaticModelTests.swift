@@ -38,6 +38,18 @@ final class ParticleCollisionStaticModelTests: XCTestCase {
         XCTAssertEqual(ParticleCollision.linkedModels(object.dependencies ?? []), [1: "42"])
     }
 
+    /// Quick Effects links its weather-depth mesh by id 9007199254740991 (`quickeffects.js` `meshId`):
+    /// a dependency keeps an id past Int32 whole (issue #782); one past ±2^53 isn't an id.
+    func testADependencyKeepsAnIdPastInt32() throws {
+        let object = try JSONDecoder().decode(WESceneObject.self, from: Data(#"""
+        {"id": 1, "name": "p", "particle": "p.json",
+         "dependencies": [{"id": 9007199254740991, "type": "collisionmodelstatic", "index": 0}, 4294967296]}
+        """#.utf8))
+        XCTAssertEqual(object.dependencies, [.link(id: 9_007_199_254_740_991, type: "collisionmodelstatic", index: 0), .id(4_294_967_296)])
+        XCTAssertEqual(ParticleCollision.linkedStaticModels(object.dependencies ?? []), [0: "9007199254740991"])
+        XCTAssertThrowsError(try JSONDecoder().decode(WEObjectDependency.self, from: Data(#"{"id": 1e300, "type": "x"}"#.utf8)))
+    }
+
     // MARK: - Triangles
 
     private static func bytes<T>(_ values: [T]) -> Data { values.withUnsafeBytes { Data($0) } }

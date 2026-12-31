@@ -1,0 +1,25 @@
+{
+	"camera": {
+		"center": "0 0 -1",
+		"eye": "0 0 0",
+		"up": "0 1 0"
+	},
+	"general": {
+		"clearcolor": "0 0 0",
+		"orthogonalprojection": {
+			"width": 64,
+			"height": 64
+		}
+	},
+	"objects": [
+		{
+			"id": 1,
+			"name": "Weather",
+			"origin": {
+				"script": "'use strict';\n\n// As WE's quickeffects.js weather controller: a model layer made with its own id, found again by\n// that id, and a particle system whose collisionmodelstatic dependency names it.\nconst meshId = 9007199254740991;\n\nexport function init(value) {\n\tconst floor = new Float32Array([0,16,-100, 0,1,0,  64,16,-100, 0,1,0,  64,16,100, 0,1,0,  0,16,100, 0,1,0]);\n\tconst data = thisScene.createModelData({ shapes: [{ vertexBuffer: floor, indexBuffer: new Uint16Array([0, 1, 2, 0, 2, 3]),\n\t\tvertexFormat: [IModelData.POSITION, IModelData.NORMAL], material: 'materials/facecolor.json' }] });\n\tconst mesh = thisScene.createLayer({ id: meshId, name: 'Floor', model: data, origin: new Vec3() });\n\tconst found = mesh !== null && thisScene.getLayerByID(String(meshId)) === mesh;\n\tthisScene.createLayer({ name: 'Rain', particle: 'particles/rain.json', origin: '20 56 0',\n\t\tdependencies: [{ type: 'collisionmodelstatic', index: 0, id: meshId }] });\n\treturn found ? new Vec3(1, 0, 0) : value;\n}\n",
+				"value": "0 0 0"
+			}
+		}
+	],
+	"version": 1
+}

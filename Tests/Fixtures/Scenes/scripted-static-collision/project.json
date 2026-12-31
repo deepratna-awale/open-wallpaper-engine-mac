@@ -1,0 +1,6 @@
+{
+	"file" : "scene.json",
+	"preview" : "preview.jpg",
+	"title" : "Fixture: a script-made model with its own id, linked by a created particle system's collisionmodelstatic",
+	"type" : "scene"
+}

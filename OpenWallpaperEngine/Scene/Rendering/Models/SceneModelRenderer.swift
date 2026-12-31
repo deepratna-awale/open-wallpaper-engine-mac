@@ -579,6 +579,7 @@ final class SceneModelRenderer: SceneModelDrawing, @unchecked Sendable {
                             sampleCount: Int, depthFormat: MTLPixelFormat) -> String {
         "model|\(material.pass.variantKey)|\(format.rawValue)|\(material.blending)|\(pixelFormat.rawValue)"
             + "|x\(sampleCount)|d\(depthFormat.rawValue)" + (material.customShader ? "|custom" : "")
+            + (material.writesColor ? "" : "|nocolor")
     }
 
     var hasPendingPipelines: Bool { pipelineLock.withLock { !pending.isEmpty } }
@@ -626,13 +627,15 @@ final class SceneModelRenderer: SceneModelDrawing, @unchecked Sendable {
         let blending = plan.blending
         let material = plan.materialPath
         let customShader = plan.customShader
+        let writesColor = plan.writesColor
         let formatBits = format.rawValue // MDLVertexFormat is a plain UInt32 but not Sendable
         compileQueue.async { [weak self] in
             let format = MDLVertexFormat(rawValue: formatBits)
             let result: MTLRenderPipelineState?
             do {
                 result = try EffectGraphRenderer.makePipeline(
-                    Self.pipelineDescriptor(variant, format: format, blending: blending, pixelFormat: pixelFormat,
+                    Self.pipelineDescriptor(variant, format: format, blending: blending, writesColor: writesColor,
+                                            pixelFormat: pixelFormat,
                                             sampleCount: sampleCount, depthFormat: depthFormat,
                                             customShader: customShader, device: device),
                     device: device, archive: archive, key: key)
@@ -656,6 +659,7 @@ final class SceneModelRenderer: SceneModelDrawing, @unchecked Sendable {
     /// coverage, without blending), the mesh's vertex layout. A `customShader` reading an input the
     /// mesh lacks throws `SceneModelMissingInputs`.
     static func pipelineDescriptor(_ variant: TranslatedShaderVariant, format: MDLVertexFormat, blending: String,
+                                   writesColor: Bool = true,
                                    pixelFormat: MTLPixelFormat, sampleCount: Int, depthFormat: MTLPixelFormat,
                                    customShader: Bool, device: MTLDevice) throws -> MTLRenderPipelineDescriptor {
         let (vertexLibrary, fragmentLibrary) = try variant.makeLibraries(device: device)
@@ -669,6 +673,7 @@ final class SceneModelRenderer: SceneModelDrawing, @unchecked Sendable {
         descriptor.colorAttachments[0].pixelFormat = pixelFormat
         descriptor.rasterSampleCount = sampleCount
         descriptor.depthAttachmentPixelFormat = depthFormat
+        if !writesColor { descriptor.colorAttachments[0].writeMask = [] }
         if blending == "alphatocoverage" {
             descriptor.isAlphaToCoverageEnabled = true
         } else if let blend = EffectGraphRenderer.blendMode(blending) {
