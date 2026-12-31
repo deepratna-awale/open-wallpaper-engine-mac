@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Particles near a 3D camera fade as in Wallpaper Engine.** A particle now fades in over the first 0.05 units past the camera's near plane, using Wallpaper Engine's own near-fade plane. Before, particles within about a unit of the camera were drawn too faint. ([#730](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/730))
 - **Games and apps keep their frame rate with wallpapers running.** Wallpaper windows no longer have a window shadow. It was never visible, since the window fills its display, but macOS blurred it again for every wallpaper frame, which took a game from 383 to 303 FPS on three displays. ([#752](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/752))
 - **No black wallpaper on a display that starts out covered.** A scene on a display already covered by a window when it starts, with Applications Cover the Display set to pause, now draws its first frame before it pauses. It used to stay black (seen as a black strip by the Dock behind a maximized window) until the display was uncovered once. ([#753](https://github.com/deepratna-awale/open-wallpaper-engine-mac/issues/753))
 
