@@ -138,6 +138,33 @@ final class SceneScriptWallpaperTests: XCTestCase {
         XCTAssertEqual(try shared(wallpaper, "parent"), 2)
     }
 
+    /// A layer `createLayer` makes from a configuration naming a `parent` hangs from that parent in
+    /// the renderer too, as a scene object does: Quick Effects' weather script recreates the snow
+    /// from its config, and without its parent's scale and origin the snow fell only near the bottom.
+    func testACreatedLayerKeepsItsConfigurationsParent() throws {
+        let script = "export function update(value) { if (shared.done) return value; shared.done = true; "
+            + "const made = thisScene.createLayer(thisScene.getInitialLayerConfig(thisScene.getLayer('Object 2'))); "
+            + "shared.parent = made.getParent().id; return value; }"
+        let wallpaper = try make(objects: [object(id: 1, fields: #""origin": {"script": "\#(script)", "value": "0 0 0"}"#),
+                                           object(id: 2, fields: #""parent": 3, "origin": "0 0 0""#),
+                                           object(id: 3, fields: #""origin": "0 0 0""#)])
+        var input = SceneScriptFrameInput()
+        input.deltaTime = 1.0 / 60
+        wallpaper.submit(input)
+        wallpaper.waitUntilIdle()
+        let events = wallpaper.take().events
+        guard let created = events.lazy.compactMap({ event -> Int? in
+            if case .create(let id, _) = event { return id }
+            return nil
+        }).first else { return XCTFail("no create: \(events)") }
+        let parents = events.compactMap { event -> String? in
+            guard case let .setParent(id, parentID, _) = event else { return nil }
+            return "\(id)>\(parentID.map(String.init) ?? "nil")"
+        }
+        XCTAssertEqual(parents, ["\(created)>3"])
+        XCTAssertEqual(try shared(wallpaper, "parent"), 3)
+    }
+
     /// `IEffect.executeMaterialFunction(name)` reaches the renderer as a render event with the
     /// object's scene id, the effect's index and the name, once per call.
     func testExecuteMaterialFunctionBecomesARenderEvent() throws {
