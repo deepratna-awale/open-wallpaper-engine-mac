@@ -33,7 +33,8 @@ extension SceneMetalRenderer {
         guard let effectGraph, let base = lastPassDrawsIntoScene(entry, compositeSource: compositeSource) else { return nil }
         var context = effectContext(entry, draw: draw, input: input, snapshot: nil, frame: frame)
         let format = context.frameBufferFormat
-        let target = lastPassPlacement(blending: base.blending, draw: draw, image: nil, sceneFormat: sceneFormat)
+        let target = lastPassPlacement(blending: base.blending, draw: draw, image: nil, sceneFormat: sceneFormat,
+                                       pastQuad: entry.layer.shape)
         guard effectGraph.scenePassIsReady(entry.layer.weEffects, hidden: context.hiddenEffects, scene: target) else { return nil }
         let baseTexture: MTLTexture
         switch base {
@@ -80,7 +81,7 @@ extension SceneMetalRenderer {
     /// - it is lit with effects: its prelighting pass fills the buffer (0x140209b70…0x140209b79);
     /// - it is text (0x14020b1fa…0x14020b20d).
     /// Ours also composites through a buffer where it draws the layer another way: without the
-    /// layer's material pass (text, scene regions, shapes, a material that draws no image),
+    /// layer's material pass (text, scene regions, a material that draws no image),
     /// with a `BLENDMODE` (31, which WE adds with), for effects that read the scene (WE copies the
     /// scene before the last pass, 0x1401ea0dd…0x1401ea114) and while a planar reflection draws
     /// the layers' images.
@@ -108,11 +109,19 @@ extension SceneMetalRenderer {
     /// Where a layer's last effect pass draws: its quad, as its material draws it (`encodeLayer`),
     /// sampling the chain's buffers where `image` shows its picture (its sprite frame, or the
     /// content of a padded texture); nil `image` gives the pass only its target (`scenePassIsReady`).
+    /// `pastQuad` (a shape, `SceneMetalLayer.shape`) widens the quad to cover the scene too, its
+    /// texture coordinates carried on linearly, so the pass draws outside the layer's square.
     func lastPassPlacement(blending: String, draw: LayerDraw, image: RenderTextureFrame?,
-                           sceneFormat: MTLPixelFormat) -> EffectGraphRenderer.ScenePlacement {
+                           sceneFormat: MTLPixelFormat, pastQuad: Bool = false) -> EffectGraphRenderer.ScenePlacement {
         let extent = draw.placement?.size ?? draw.quad.extent
-        let positions = draw.placement?.quadPositions ?? ImageMaterialRenderer.quadPositions(extent: extent)
-        let texCoords = ImageMaterialRenderer.corners.map { corner -> SIMD2<Float> in
+        let model = draw.placement?.world ?? ImageMaterialRenderer.modelMatrix(draw.quad)
+        let uvCorners = pastQuad && draw.placement == nil
+            ? Self.cornersCoveringScene(model: model, extent: extent, sceneSize: sceneSize)
+            : ImageMaterialRenderer.corners
+        let positions = pastQuad && draw.placement == nil
+            ? uvCorners.flatMap { [($0.x - 0.5) * extent.x, (0.5 - $0.y) * extent.y, 0] }
+            : draw.placement?.quadPositions ?? ImageMaterialRenderer.quadPositions(extent: extent)
+        let texCoords = uvCorners.map { corner -> SIMD2<Float> in
             guard let image else { return corner }
             return image.uvOrigin + corner.x * image.uvAxisX + corner.y * image.uvAxisY
         }
@@ -126,10 +135,28 @@ extension SceneMetalRenderer {
         }
         return EffectGraphRenderer.ScenePlacement(
             positions: positions, texCoords: texCoords,
-            model: draw.placement?.world ?? ImageMaterialRenderer.modelMatrix(draw.quad),
+            model: model,
             view: draw.placement?.camera.view ?? matrix_identity_float4x4, viewProjection: viewProjection,
             blending: blending, pixelFormat: sceneFormat, sampleCount: sceneSampleCount,
             depthFormat: frameDepth == nil ? .invalid : SceneDepthStates.format)
+    }
+
+    /// The quad's texture coordinates (v = 0 at the top) of a rectangle holding both the quad and
+    /// the scene (0…size, in the quad's plane), as a triangle strip in `ImageMaterialRenderer.corners`'
+    /// order; the quad's own corners when its transform can't be inverted.
+    static func cornersCoveringScene(model: simd_float4x4, extent: SIMD2<Float>, sceneSize: SIMD2<Float>) -> [SIMD2<Float>] {
+        let inverse = model.inverse
+        guard extent.x > 0, extent.y > 0, inverse.columns.0.x.isFinite else { return ImageMaterialRenderer.corners }
+        var low = SIMD2<Float>(0, 0), high = SIMD2<Float>(1, 1)
+        for x in [0, sceneSize.x] {
+            for y in [0, sceneSize.y] {
+                let local = inverse * SIMD4(x, y, 0, 1)
+                let uv = SIMD2(local.x / extent.x + 0.5, 0.5 - local.y / extent.y)
+                low = simd_min(low, uv)
+                high = simd_max(high, uv)
+            }
+        }
+        return ImageMaterialRenderer.corners.map { low + $0 * (high - low) }
     }
 
     /// What a layer's effects start from: its image, or for a sprite sheet its current frame cut out

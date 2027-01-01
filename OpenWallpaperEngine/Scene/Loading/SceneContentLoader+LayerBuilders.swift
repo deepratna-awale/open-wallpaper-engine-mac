@@ -428,6 +428,9 @@ extension SceneContentLoader {
         layer.solidFill = SIMD4(1, 1, 1, 0)
         // Its last pass adds to the scene (the shape class's blend state, 0x140260790).
         layer.additive = true
+        // That last pass draws into the scene, on nothing (DIRECTDRAW), past the square.
+        layer.solidBlending = "additive"
+        layer.shape = true
         return layer
     }
 

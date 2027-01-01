@@ -34,7 +34,8 @@ extension SceneMetalRenderer {
         // depth state (`runEffectsDrawingLastPass`).
         if let drawnLastPass, let effectGraph, let blending = entry.layer.imageMaterial?.pass.blending ?? entry.layer.solidBlending {
             target.depth?.apply(layerRaster(entry), to: encoder)
-            let placement = lastPassPlacement(blending: blending, draw: draw, image: wholeFrame, sceneFormat: target.pixelFormat)
+            let placement = lastPassPlacement(blending: blending, draw: draw, image: wholeFrame, sceneFormat: target.pixelFormat,
+                                              pastQuad: entry.layer.shape)
             let context = effectContext(entry, draw: draw, input: drawnLastPass.input, snapshot: nil, frame: frame)
             let drew = effectGraph.encode(drawnLastPass, into: encoder, scene: placement, context: context,
                                           commandBuffer: commandBuffer)

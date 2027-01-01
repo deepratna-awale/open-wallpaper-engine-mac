@@ -105,6 +105,37 @@ final class SceneShapeObjectTests: XCTestCase {
         XCTAssertGreaterThan(outside, 1000, "at scale 2 the square is 2160 on a side, wider than the screen")
     }
 
+    /// Quick Effects' light shafts (`quickeffects.json`'s `lightshafts` overrides) place their rays'
+    /// origin at uv (1.36, 0.02): outside the 1080 square, at the screen's top-right corner. WE
+    /// draws them there (its lake recording shows no edge); the shape's last pass carries its
+    /// texture coordinates on past the square instead of stopping at a hard vertical edge.
+    func testQuickEffectsLightShaftsDrawPastTheSquare() throws {
+        _ = try Fixtures.assets()
+        let directory = try makePreset(name: "qfx", clearColor: "0 0 0", scale: "1 1 1", pass: #"""
+            {"combos":{"RAYCORNER":1,"RAYMODE":2,"RENDERING":1},
+             "constantshadervalues":{"colorastart":"1 1 1","colorend":"0.435 0.886 1","colorwexponent":1,
+               "colorwintensity":1,"noiseamount":0.33,"noisescale":0.85,"point0":"-0.09088 -0.13213",
+               "point1":"1.36319 0.01961","point2":"1.51436 1.03683","point3":"-0.61308 1.20379",
+               "rayfeather":"0.22 0.1","rayradius":0.15,"rayscale":"0.4 1.01","raysmoothness":0.54,"rayspeed":0.39}}
+            """#)
+        let frame = try render(directory)
+        var inside = 0, outside = 0, beyond = 0
+        for y in 0..<frame.height {
+            for x in 1460..<1560 {
+                let i = (y * frame.width + x) * 4
+                guard max(frame.pixels[i], frame.pixels[i + 1], frame.pixels[i + 2]) > 30 else { continue }
+                if x < 1500 { inside += 1 } else if x >= 1510 { outside += 1 }
+            }
+            for x in 1600..<frame.width {
+                let i = (y * frame.width + x) * 4
+                if max(frame.pixels[i], frame.pixels[i + 1], frame.pixels[i + 2]) > 30 { beyond += 1 }
+            }
+        }
+        XCTAssertGreaterThan(inside, 200, "the rays draw inside the square")
+        XCTAssertGreaterThan(Double(outside), 0.5 * Double(inside) * 50 / 40, "no edge at the square's right side")
+        XCTAssertGreaterThan(beyond, 1000, "the rays reach towards the screen's top-right corner")
+    }
+
     private func render(_ directory: URL) throws -> WEReferenceImage {
         let data = try Data(contentsOf: directory.appending(path: "project.json"))
         let project = try decodeTolerant(WEProject.self, from: data)
