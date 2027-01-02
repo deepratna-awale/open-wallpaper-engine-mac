@@ -131,6 +131,12 @@ final class SceneScriptSceneMirror: SceneScriptObjectHost {
             orderChanged = true
             sync?.place(slot: slot, description: made.description)
             events.append(.create(id: id, object: made.json))
+            // A configuration's `parent` places the layer under it, as a scene object's does.
+            if let parentID = made.description.parentID, slotsByID[parentID] != nil {
+                var attachment: String?
+                if case .string(let name)? = made.json["attachment"], !name.isEmpty { attachment = name }
+                events.append(.setParent(id: id, parentID: parentID, attachment: attachment))
+            }
         case .destroy(let slot):
             guard let object = objects.removeValue(forKey: slot) else { return }
             slotsByID[object.id] = nil

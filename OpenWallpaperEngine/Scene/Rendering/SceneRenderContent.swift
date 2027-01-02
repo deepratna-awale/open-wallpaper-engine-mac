@@ -144,6 +144,10 @@ struct SceneMetalLayer {
     /// state is WE's `additive` (the shape class's +0x108, `wallpaper64.exe` 0x140260790, writes
     /// blending 2, which `0x140157e0e` names `additive`), where an image's is its material's.
     var additive = false
+    /// A `shape` object: its last effect pass draws over the whole scene, its quad's texture
+    /// coordinates carried on past the quad (`SceneMetalRenderer.lastPassPlacement`). Quick Effects'
+    /// light shafts place their rays' origin outside the square, at the screen's corner.
+    var shape = false
     /// A texture WE supplies at run time in place of the layer's image (its `instance`'s
     /// `usertextures` slot 0, e.g. the now-playing artwork); the image stands in while there is none.
     var systemImage: SceneSystemTexture? = nil
